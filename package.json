@@ -1,16 +1,15 @@
 {
   "name": "aquaflow-calc",
-  "version": "0.1.0",
+  "version": "1.1.0",
   "private": true,
-  "description": "Demo tính toán, vẽ sơ đồ nguyên lý và xuất Excel hệ thống cấp thoát nước tòa nhà",
+  "description": "Tính toán cấp thoát nước tòa nhà, vẽ sơ đồ nguyên lý và xuất Excel",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
     "typecheck": "tsc",
     "test": "vitest run",
-    "preview": "vite preview",
-    "template": "tsx scripts/generate-template.ts"
+    "preview": "vite preview"
   },
   "dependencies": {
     "@ant-design/icons": "^5",
@@ -28,7 +27,6 @@
     "@types/react": "^18",
     "@types/react-dom": "^18",
     "@vitejs/plugin-react": "^6",
-    "tsx": "^4",
     "typescript": "~5.9.3",
     "vite": "^8",
     "vitest": "^5"

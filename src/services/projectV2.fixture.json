@@ -1,0 +1,921 @@
+{
+  "schemaVersion": 2,
+  "info": {
+    "projectName": "Dự án mẫu",
+    "floors": 21,
+    "basements": 3,
+    "floorHeight": 3.3
+  },
+  "water": {
+    "areas": [
+      {
+        "id": "can-ho",
+        "name": "Căn hộ",
+        "category": "domestic",
+        "method": "person",
+        "peopleMode": "direct",
+        "people": 556,
+        "units": null,
+        "personsPerUnit": null,
+        "area": null,
+        "rate": 200,
+        "shifts": null,
+        "isResidential": true,
+        "note": "TCVN 4513:1988 - Bảng 1"
+      },
+      {
+        "id": "cong-dong",
+        "name": "Sinh hoạt cộng đồng",
+        "category": "domestic",
+        "method": "area",
+        "peopleMode": "direct",
+        "people": null,
+        "units": null,
+        "personsPerUnit": null,
+        "area": 190.8,
+        "rate": 12,
+        "shifts": 2,
+        "isResidential": false,
+        "note": "TCVN 4513:1988 - Bảng 1"
+      },
+      {
+        "id": "shophouse",
+        "name": "Shophouse",
+        "category": "domestic",
+        "method": "area",
+        "peopleMode": "direct",
+        "people": null,
+        "units": null,
+        "personsPerUnit": null,
+        "area": 1804.8,
+        "rate": 10,
+        "shifts": 2,
+        "isResidential": false,
+        "note": "TCVN 4513:1988 - Bảng 1"
+      },
+      {
+        "id": "tmdv",
+        "name": "TMDV",
+        "category": "domestic",
+        "method": "area",
+        "peopleMode": "direct",
+        "people": null,
+        "units": null,
+        "personsPerUnit": null,
+        "area": 523.4,
+        "rate": 10,
+        "shifts": 2,
+        "isResidential": false,
+        "note": "TCVN 4513:1988 - Bảng 1"
+      },
+      {
+        "id": "tuoi-cay",
+        "name": "Cấp nước tưới cây",
+        "category": "technical",
+        "method": "area",
+        "peopleMode": "direct",
+        "people": null,
+        "units": null,
+        "personsPerUnit": null,
+        "area": 0,
+        "rate": 3,
+        "shifts": 1,
+        "isResidential": false,
+        "note": "TCVN 4513:1988 - Bảng 1"
+      },
+      {
+        "id": "rua-san",
+        "name": "Cấp nước rửa sàn tầng hầm",
+        "category": "technical",
+        "method": "area",
+        "peopleMode": "direct",
+        "people": null,
+        "units": null,
+        "personsPerUnit": null,
+        "area": 7293,
+        "rate": 1.5,
+        "shifts": 1,
+        "isResidential": false,
+        "note": "TCVN 4513:1988 - Bảng 1"
+      }
+    ],
+    "reserveRatio": 0.1,
+    "alphaMax": 1.3,
+    "kDay": 1.2,
+    "betaMaxOverride": null
+  },
+  "tank": {
+    "reserveDays": 1.5,
+    "deadLevelPercent": 10,
+    "undergroundOverride": null,
+    "rawShare": 0.5,
+    "fireInRoof": 0,
+    "pumpStarts": 4,
+    "roofFactor": 1.2,
+    "roofTankCount": 1,
+    "roofTankOverride": null,
+    "inlet": {
+      "material": "HDPE",
+      "outside": 90,
+      "wall": 5.4,
+      "length": 50
+    },
+    "meterDN": "DN80",
+    "fireRecovery": {
+      "volume": 144,
+      "hours": 24
+    }
+  },
+  "pump": {
+    "transfer": {
+      "running": 1,
+      "standby": 1,
+      "flowOverride": null,
+      "discharge": {
+        "material": "SUS 304",
+        "nominal": 80,
+        "insideMode": "direct",
+        "inside": 82.8,
+        "outside": null,
+        "wall": null,
+        "c": 140,
+        "length": 100
+      },
+      "suction": {
+        "material": "SUS 304",
+        "nominal": 100,
+        "insideMode": "direct",
+        "inside": 108.2,
+        "outside": null,
+        "wall": null,
+        "c": 140,
+        "length": 10
+      },
+      "staticHead": 78,
+      "localLossRatio": 0.3,
+      "freeHead": 2,
+      "reserveRatio": 0.1,
+      "headOverride": null
+    },
+    "booster": {
+      "sourceRouteId": "c1",
+      "pumpCount": 2,
+      "flowOverride": null,
+      "discharge": {
+        "material": "SUS 304",
+        "nominal": 50,
+        "insideMode": "wall",
+        "inside": null,
+        "outside": 60.3,
+        "wall": 3.91,
+        "c": 140,
+        "length": 15
+      },
+      "suction": {
+        "material": "SUS 304",
+        "nominal": 65,
+        "insideMode": "wall",
+        "inside": null,
+        "outside": 73,
+        "wall": 5.16,
+        "c": 140,
+        "length": 20
+      },
+      "staticHead": 0,
+      "localLossRatio": 1,
+      "freeHead": 15,
+      "reserveRatio": 0.05,
+      "headOverride": null
+    },
+    "vessel": {
+      "startsPerHour": 30,
+      "p1": 1.5,
+      "p2": 0.5,
+      "volumeOverride": null,
+      "pn": "PN10"
+    }
+  },
+  "cold": {
+    "aOverride": null,
+    "routes": [
+      {
+        "id": "ch-2wc",
+        "name": "Căn hộ điển hình 2WC",
+        "type": "branch",
+        "floorFrom": null,
+        "floorTo": null,
+        "components": [],
+        "extra": {
+          "lavabo": 2,
+          "shower": 2,
+          "bath": null,
+          "sink": 1,
+          "urinal": null,
+          "toilet": 2,
+          "tap": 3,
+          "washer": 1
+        },
+        "material": "PPR",
+        "pn": 10,
+        "sizeOverride": null,
+        "includeInTotal": false
+      },
+      {
+        "id": "wc-t1",
+        "name": "WCCC tầng 1",
+        "type": "branch",
+        "floorFrom": null,
+        "floorTo": null,
+        "components": [],
+        "extra": {
+          "lavabo": 1,
+          "shower": null,
+          "bath": null,
+          "sink": null,
+          "urinal": null,
+          "toilet": 1,
+          "tap": 1,
+          "washer": null
+        },
+        "material": "PPR",
+        "pn": 10,
+        "sizeOverride": null,
+        "includeInTotal": false
+      },
+      {
+        "id": "shop-wc",
+        "name": "Shophouse điển hình",
+        "type": "branch",
+        "floorFrom": null,
+        "floorTo": null,
+        "components": [],
+        "extra": {
+          "lavabo": 2,
+          "shower": null,
+          "bath": null,
+          "sink": null,
+          "urinal": null,
+          "toilet": 2,
+          "tap": 2,
+          "washer": null
+        },
+        "material": "PPR",
+        "pn": 10,
+        "sizeOverride": null,
+        "includeInTotal": false
+      },
+      {
+        "id": "tang-dh",
+        "name": "Cấp nước tầng ĐH",
+        "type": "riser",
+        "floorFrom": null,
+        "floorTo": null,
+        "components": [
+          {
+            "routeId": "ch-2wc",
+            "factor": 13
+          }
+        ],
+        "extra": {
+          "lavabo": null,
+          "shower": null,
+          "bath": null,
+          "sink": null,
+          "urinal": null,
+          "toilet": null,
+          "tap": null,
+          "washer": null
+        },
+        "material": "PPR",
+        "pn": 10,
+        "sizeOverride": null,
+        "includeInTotal": false
+      },
+      {
+        "id": "shop-truc",
+        "name": "Cấp nước Shophouse",
+        "type": "riser",
+        "floorFrom": null,
+        "floorTo": null,
+        "components": [
+          {
+            "routeId": "shop-wc",
+            "factor": 12
+          }
+        ],
+        "extra": {
+          "lavabo": null,
+          "shower": null,
+          "bath": null,
+          "sink": null,
+          "urinal": null,
+          "toilet": null,
+          "tap": null,
+          "washer": null
+        },
+        "material": "PPR",
+        "pn": 10,
+        "sizeOverride": null,
+        "includeInTotal": false
+      },
+      {
+        "id": "c1",
+        "name": "Trục đứng cấp nước C1 (phân vùng 1 tầng: 21, 20, 19)",
+        "type": "boosted",
+        "floorFrom": 19,
+        "floorTo": 21,
+        "components": [
+          {
+            "routeId": "tang-dh",
+            "factor": 3
+          }
+        ],
+        "extra": {
+          "lavabo": null,
+          "shower": null,
+          "bath": null,
+          "sink": null,
+          "urinal": null,
+          "toilet": null,
+          "tap": null,
+          "washer": null
+        },
+        "material": "PPR",
+        "pn": 10,
+        "sizeOverride": null,
+        "includeInTotal": false
+      },
+      {
+        "id": "c2",
+        "name": "Trục đứng cấp nước C2 (phân vùng 2 tầng: 18, 17, 16, 15, 14)",
+        "type": "gravity",
+        "floorFrom": 14,
+        "floorTo": 18,
+        "components": [
+          {
+            "routeId": "tang-dh",
+            "factor": 5
+          }
+        ],
+        "extra": {
+          "lavabo": null,
+          "shower": null,
+          "bath": null,
+          "sink": null,
+          "urinal": null,
+          "toilet": null,
+          "tap": null,
+          "washer": null
+        },
+        "material": "PPR",
+        "pn": 10,
+        "sizeOverride": null,
+        "includeInTotal": true
+      },
+      {
+        "id": "c3",
+        "name": "Trục đứng cấp nước C3 (phân vùng 3 tầng: 13, 12, 11, 10, 9)",
+        "type": "gravity",
+        "floorFrom": 9,
+        "floorTo": 13,
+        "components": [
+          {
+            "routeId": "tang-dh",
+            "factor": 5
+          }
+        ],
+        "extra": {
+          "lavabo": null,
+          "shower": null,
+          "bath": null,
+          "sink": null,
+          "urinal": null,
+          "toilet": null,
+          "tap": null,
+          "washer": null
+        },
+        "material": "PPR",
+        "pn": 10,
+        "sizeOverride": null,
+        "includeInTotal": true
+      },
+      {
+        "id": "c4",
+        "name": "Trục đứng cấp nước C4 (phân vùng 4 tầng: 8, 7, 6, 5, 4)",
+        "type": "gravity",
+        "floorFrom": 4,
+        "floorTo": 8,
+        "components": [
+          {
+            "routeId": "tang-dh",
+            "factor": 5
+          }
+        ],
+        "extra": {
+          "lavabo": null,
+          "shower": null,
+          "bath": null,
+          "sink": null,
+          "urinal": null,
+          "toilet": null,
+          "tap": null,
+          "washer": null
+        },
+        "material": "PPR",
+        "pn": 10,
+        "sizeOverride": null,
+        "includeInTotal": true
+      },
+      {
+        "id": "c5",
+        "name": "Trục đứng cấp nước C5 (phân vùng 5 tầng: 3, 2, 1, B1, B2, B3)",
+        "type": "gravity",
+        "floorFrom": -3,
+        "floorTo": 3,
+        "components": [
+          {
+            "routeId": "wc-t1",
+            "factor": 1
+          },
+          {
+            "routeId": "shop-truc",
+            "factor": 1
+          }
+        ],
+        "extra": {
+          "lavabo": null,
+          "shower": null,
+          "bath": null,
+          "sink": null,
+          "urinal": null,
+          "toilet": null,
+          "tap": 12,
+          "washer": null
+        },
+        "material": "PPR",
+        "pn": 10,
+        "sizeOverride": null,
+        "includeInTotal": true
+      }
+    ],
+    "total": {
+      "material": "PPR",
+      "pn": 10,
+      "sizeOverride": null
+    }
+  },
+  "drainage": {
+    "groups": [
+      {
+        "id": "xi-dh",
+        "name": "Ống đứng thoát xí trục điển hình",
+        "type": "stack",
+        "items": [
+          {
+            "fixture": "toilet",
+            "countSource": "tang-dh",
+            "manualCount": null,
+            "countedInTotal": true
+          }
+        ],
+        "totalFactor": 1,
+        "length": 56,
+        "material": "uPVC",
+        "pn": 8,
+        "sizeOverride": null
+      },
+      {
+        "id": "rua-dh",
+        "name": "Ống đứng thoát rửa trục điển hình",
+        "type": "stack",
+        "items": [
+          {
+            "fixture": "lavabo",
+            "countSource": "tang-dh",
+            "manualCount": null,
+            "countedInTotal": true
+          },
+          {
+            "fixture": "shower",
+            "countSource": "tang-dh",
+            "manualCount": null,
+            "countedInTotal": true
+          }
+        ],
+        "totalFactor": 1,
+        "length": 56,
+        "material": "uPVC",
+        "pn": 8,
+        "sizeOverride": null
+      },
+      {
+        "id": "giat-dh",
+        "name": "Ống đứng thoát máy giặt trục điển hình",
+        "type": "stack",
+        "items": [
+          {
+            "fixture": "washer",
+            "countSource": "tang-dh",
+            "manualCount": null,
+            "countedInTotal": true
+          }
+        ],
+        "totalFactor": 1,
+        "length": 56,
+        "material": "uPVC",
+        "pn": 8,
+        "sizeOverride": null
+      },
+      {
+        "id": "bep-dh",
+        "name": "Ống đứng thoát bếp trục điển hình",
+        "type": "stack",
+        "items": [
+          {
+            "fixture": "sink",
+            "countSource": "tang-dh",
+            "manualCount": null,
+            "countedInTotal": true
+          }
+        ],
+        "totalFactor": 1,
+        "length": 56,
+        "material": "uPVC",
+        "pn": 8,
+        "sizeOverride": null
+      },
+      {
+        "id": "xi-gom",
+        "name": "Ống đứng gom thoát xí",
+        "type": "stack",
+        "items": [
+          {
+            "fixture": "toilet",
+            "countSource": "TOTAL",
+            "manualCount": null,
+            "countedInTotal": true
+          },
+          {
+            "fixture": "urinal",
+            "countSource": null,
+            "manualCount": 0,
+            "countedInTotal": false
+          }
+        ],
+        "totalFactor": 1,
+        "length": 50,
+        "material": "uPVC",
+        "pn": 8,
+        "sizeOverride": null
+      },
+      {
+        "id": "rua-gom",
+        "name": "Ống đứng gom thoát rửa",
+        "type": "stack",
+        "items": [
+          {
+            "fixture": "lavabo",
+            "countSource": "TOTAL",
+            "manualCount": null,
+            "countedInTotal": true
+          },
+          {
+            "fixture": "shower",
+            "countSource": "TOTAL",
+            "manualCount": null,
+            "countedInTotal": true
+          }
+        ],
+        "totalFactor": 1,
+        "length": 50,
+        "material": "uPVC",
+        "pn": 8,
+        "sizeOverride": null
+      },
+      {
+        "id": "giat-gom",
+        "name": "Ống đứng gom thoát nước máy giặt",
+        "type": "stack",
+        "items": [
+          {
+            "fixture": "washer",
+            "countSource": "TOTAL",
+            "manualCount": null,
+            "countedInTotal": true
+          }
+        ],
+        "totalFactor": 1,
+        "length": 50,
+        "material": "uPVC",
+        "pn": 8,
+        "sizeOverride": null
+      },
+      {
+        "id": "bep-gom",
+        "name": "Ống đứng gom thoát nước bếp",
+        "type": "stack",
+        "items": [
+          {
+            "fixture": "sink",
+            "countSource": "TOTAL",
+            "manualCount": null,
+            "countedInTotal": true
+          }
+        ],
+        "totalFactor": 1,
+        "length": 50,
+        "material": "uPVC",
+        "pn": 8,
+        "sizeOverride": null
+      },
+      {
+        "id": "thong-hoi",
+        "name": "Ống thông hơi (trục gom)",
+        "type": "vent",
+        "items": [
+          {
+            "fixture": "toilet",
+            "countSource": "TOTAL",
+            "manualCount": null,
+            "countedInTotal": true
+          },
+          {
+            "fixture": "urinal",
+            "countSource": "TOTAL",
+            "manualCount": null,
+            "countedInTotal": true
+          },
+          {
+            "fixture": "lavabo",
+            "countSource": "TOTAL",
+            "manualCount": null,
+            "countedInTotal": true
+          },
+          {
+            "fixture": "sink",
+            "countSource": "TOTAL",
+            "manualCount": null,
+            "countedInTotal": true
+          },
+          {
+            "fixture": "shower",
+            "countSource": "TOTAL",
+            "manualCount": null,
+            "countedInTotal": true
+          },
+          {
+            "fixture": "washer",
+            "countSource": "TOTAL",
+            "manualCount": null,
+            "countedInTotal": true
+          }
+        ],
+        "totalFactor": 0.5,
+        "length": 100,
+        "material": "uPVC",
+        "pn": 8,
+        "sizeOverride": null
+      },
+      {
+        "id": "xi-ngang",
+        "name": "Ống ngang gom thoát xí",
+        "type": "horizontal",
+        "items": [
+          {
+            "fixture": "toilet",
+            "countSource": "TOTAL",
+            "manualCount": null,
+            "countedInTotal": true
+          },
+          {
+            "fixture": "urinal",
+            "countSource": "TOTAL",
+            "manualCount": null,
+            "countedInTotal": false
+          }
+        ],
+        "totalFactor": 1,
+        "length": 50,
+        "material": "uPVC",
+        "pn": 8,
+        "sizeOverride": null
+      },
+      {
+        "id": "rua-ngang",
+        "name": "Ống ngang gom thoát rửa",
+        "type": "horizontal",
+        "items": [
+          {
+            "fixture": "lavabo",
+            "countSource": "TOTAL",
+            "manualCount": null,
+            "countedInTotal": true
+          },
+          {
+            "fixture": "shower",
+            "countSource": "TOTAL",
+            "manualCount": null,
+            "countedInTotal": true
+          }
+        ],
+        "totalFactor": 1,
+        "length": 50,
+        "material": "uPVC",
+        "pn": 8,
+        "sizeOverride": null
+      },
+      {
+        "id": "giat-ngang",
+        "name": "Ống ngang gom thoát nước máy giặt",
+        "type": "horizontal",
+        "items": [
+          {
+            "fixture": "washer",
+            "countSource": "TOTAL",
+            "manualCount": null,
+            "countedInTotal": true
+          }
+        ],
+        "totalFactor": 1,
+        "length": 50,
+        "material": "uPVC",
+        "pn": 8,
+        "sizeOverride": null
+      },
+      {
+        "id": "bep-ngang",
+        "name": "Ống ngang gom thoát nước bếp",
+        "type": "horizontal",
+        "items": [
+          {
+            "fixture": "sink",
+            "countSource": "TOTAL",
+            "manualCount": null,
+            "countedInTotal": true
+          }
+        ],
+        "totalFactor": 1,
+        "length": 50,
+        "material": "uPVC",
+        "pn": 8,
+        "sizeOverride": null
+      }
+    ]
+  },
+  "storm": {
+    "q5": 484.6,
+    "areas": [
+      {
+        "id": "mai-phang",
+        "name": "Mái phẳng kỹ thuật",
+        "kind": "roof",
+        "planArea": 110,
+        "wallArea": 0,
+        "factorK": 2,
+        "sourceId": null,
+        "multiplier": null,
+        "devices": [
+          {
+            "type": "stack",
+            "dn": 110,
+            "slope": 1
+          },
+          {
+            "type": "funnel",
+            "dn": 150,
+            "slope": 1
+          }
+        ]
+      },
+      {
+        "id": "mai-nghieng",
+        "name": "Mái nghiêng bên ngoài",
+        "kind": "roof",
+        "planArea": 152,
+        "wallArea": 525,
+        "factorK": 2,
+        "sourceId": null,
+        "multiplier": null,
+        "devices": [
+          {
+            "type": "funnel",
+            "dn": 100,
+            "slope": 1
+          },
+          {
+            "type": "stack",
+            "dn": 110,
+            "slope": 1
+          }
+        ]
+      },
+      {
+        "id": "logia",
+        "name": "Lô gia",
+        "kind": "loggia",
+        "planArea": 3.2,
+        "wallArea": 18,
+        "factorK": 2,
+        "sourceId": null,
+        "multiplier": null,
+        "devices": [
+          {
+            "type": "funnel",
+            "dn": 65,
+            "slope": 1
+          },
+          {
+            "type": "stack",
+            "dn": 75,
+            "slope": 1
+          }
+        ]
+      },
+      {
+        "id": "truc-logia",
+        "name": "Trục thoát Lô gia 1",
+        "kind": "trunk",
+        "planArea": null,
+        "wallArea": null,
+        "factorK": 2,
+        "sourceId": "logia",
+        "multiplier": 16,
+        "devices": [
+          {
+            "type": "stack",
+            "dn": 110,
+            "slope": 1
+          }
+        ]
+      },
+      {
+        "id": "giai-nhiet",
+        "name": "Hốc kỹ thuật giàn nóng",
+        "kind": "condenser",
+        "planArea": 4.6,
+        "wallArea": 5,
+        "factorK": 2,
+        "sourceId": null,
+        "multiplier": null,
+        "devices": [
+          {
+            "type": "funnel",
+            "dn": 50,
+            "slope": 1
+          },
+          {
+            "type": "stack",
+            "dn": 60,
+            "slope": 1
+          }
+        ]
+      }
+    ],
+    "roofTotalDevices": [
+      {
+        "type": "funnel",
+        "dn": 100,
+        "slope": 1
+      },
+      {
+        "type": "stack",
+        "dn": 110,
+        "slope": 1
+      },
+      {
+        "type": "funnel",
+        "dn": 150,
+        "slope": 1
+      },
+      {
+        "type": "horizontal",
+        "dn": 150,
+        "slope": 1
+      },
+      {
+        "type": "horizontal",
+        "dn": 200,
+        "slope": 1
+      },
+      {
+        "type": "horizontal",
+        "dn": 250,
+        "slope": 1
+      }
+    ]
+  },
+  "septic": {
+    "inflowRatio": 0.6,
+    "waterHeight": 2.6,
+    "surfaceOverride": null
+  },
+  "grease": {
+    "mealRatio": 0.4,
+    "mealsOverride": null,
+    "wastePerMeal": 23,
+    "hours": 1.5,
+    "factor": 1.5,
+    "waterHeight": 2.6,
+    "surfaceOverride": null
+  }
+}

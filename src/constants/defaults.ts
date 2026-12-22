@@ -1,56 +1,368 @@
-import type { NumericInputKey, WaterSystemInput } from '../types/waterSystem';
+// Dữ liệu mẫu và dự án trống. Hai bộ cùng khung khu vực/tuyến/nhóm; dự án trống để null mọi
+// trường bắt buộc của công trình và giữ nguyên các giá trị mặc định.
+import type {
+  ColdRoute,
+  DrainFixture,
+  DrainGroup,
+  DrainGroupType,
+  Fixture,
+  NumberInput,
+  PipeSegment,
+  ProjectInput,
+  RouteComponent,
+  RouteType,
+  StormArea,
+  StormDevice,
+  WaterArea,
+} from '../types/waterSystem';
 
-export interface InputLimit {
-  label: string;
-  unit: string;
-  min: number;
-  max: number;
-  integer: boolean;
-  /** Bước tăng giảm trên ô nhập. */
-  step: number;
+export const SCHEMA_VERSION = 3;
+
+export const FIXTURES: readonly Fixture[] = ['lavabo', 'shower', 'bath', 'sink', 'urinal', 'toilet', 'tap', 'washer'];
+
+export const FIXTURE_LABELS: Record<Fixture, string> = {
+  lavabo: 'Chậu rửa (lavabo)',
+  shower: 'Vòi sen',
+  bath: 'Bồn tắm',
+  sink: 'Chậu rửa bếp',
+  urinal: 'Tiểu',
+  toilet: 'Xí bệt',
+  tap: 'Vòi',
+  washer: 'Máy giặt',
+};
+
+export const DRAIN_FIXTURE_LABELS: Record<DrainFixture, string> = {
+  toilet: 'Xí bệt',
+  urinal: 'Tiểu',
+  lavabo: 'Lavabo',
+  shower: 'Vòi sen',
+  washer: 'Máy giặt',
+  sink: 'Chậu bếp',
+};
+
+function build(sample: boolean): ProjectInput {
+  /** Trường của riêng công trình: chỉ có trong dữ liệu mẫu. */
+  const own = (value: NumberInput): NumberInput => (sample ? value : null);
+
+  const area = (id: string, name: string, fields: Partial<WaterArea>): WaterArea => ({
+    id,
+    name,
+    category: 'domestic',
+    method: 'area',
+    peopleMode: 'direct',
+    people: null,
+    units: null,
+    personsPerUnit: null,
+    area: null,
+    rate: null,
+    shifts: null,
+    isResidential: false,
+    note: 'TCVN 4513:1988 - Bảng 1',
+    ...fields,
+  });
+
+  const route = (
+    id: string,
+    name: string,
+    type: RouteType,
+    components: [string, number][],
+    extra: Partial<Record<Fixture, number>>,
+    floors: [number, number] | null = null,
+    includeInTotal = false,
+  ): ColdRoute => ({
+    id,
+    name,
+    type,
+    floorFrom: floors ? own(floors[0]) : null,
+    floorTo: floors ? own(floors[1]) : null,
+    components: components.map(([routeId, factor]): RouteComponent => ({ routeId, factor })),
+    extra: Object.fromEntries(
+      FIXTURES.map((fixture) => [fixture, own(extra[fixture] ?? null)]),
+    ) as Record<Fixture, NumberInput>,
+    material: 'PPR',
+    pn: 10,
+    sizeOverride: null,
+    includeInTotal,
+  });
+
+  const group = (
+    id: string,
+    name: string,
+    type: DrainGroupType,
+    source: string,
+    fixtures: DrainFixture[],
+    length: number,
+  ): DrainGroup => ({
+    id,
+    name,
+    type,
+    items: fixtures.map((fixture) => ({ fixture, countSource: source, manualCount: null })),
+    totalFactor: type === 'vent' ? 0.5 : 1,
+    length: own(length),
+    material: 'uPVC',
+    pn: 8,
+    sizeOverride: null,
+  });
+
+  const stormArea = (id: string, name: string, fields: Partial<StormArea>): StormArea => ({
+    id,
+    name,
+    kind: 'roof',
+    planArea: null,
+    wallArea: null,
+    factorK: 2,
+    sourceId: null,
+    multiplier: null,
+    devices: [],
+    ...fields,
+  });
+
+  const funnel = (dn: number): StormDevice => ({ type: 'funnel', dn, slope: 1 });
+  const stack = (dn: number): StormDevice => ({ type: 'stack', dn, slope: 1 });
+  const horizontal = (dn: number): StormDevice => ({ type: 'horizontal', dn, slope: 1 });
+
+  const pipe = (
+    nominal: number,
+    length: number,
+    size: { inside: number } | { outside: number; wall: number },
+  ): PipeSegment => ({
+    material: 'SUS 304',
+    nominal: own(nominal),
+    insideMode: 'inside' in size ? 'direct' : 'wall',
+    inside: 'inside' in size ? own(size.inside) : null,
+    outside: 'outside' in size ? own(size.outside) : null,
+    wall: 'wall' in size ? own(size.wall) : null,
+    c: 140,
+    length: own(length),
+  });
+
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    info: {
+      projectName: sample ? 'Dự án mẫu' : '',
+      floors: own(21),
+      basements: own(3),
+      floorHeight: own(3.3),
+    },
+    water: {
+      areas: [
+        area('can-ho', 'Căn hộ', { method: 'person', people: own(556), rate: own(200), isResidential: true }),
+        area('cong-dong', 'Sinh hoạt cộng đồng', { area: own(190.8), rate: own(12), shifts: own(2) }),
+        area('shophouse', 'Shophouse', { area: own(1804.8), rate: own(10), shifts: own(2) }),
+        area('tmdv', 'TMDV', { area: own(523.4), rate: own(10), shifts: own(2) }),
+        area('tuoi-cay', 'Cấp nước tưới cây', { category: 'technical', area: own(0), rate: own(3), shifts: own(1) }),
+        area('rua-san', 'Cấp nước rửa sàn tầng hầm', {
+          category: 'technical',
+          area: own(7293),
+          rate: own(1.5),
+          shifts: own(1),
+        }),
+      ],
+      reserveRatio: 0.1,
+      alphaMax: 1.3,
+      kDay: 1.2,
+      betaMaxOverride: null,
+    },
+    tank: {
+      reserveDays: 1.5,
+      deadLevelPercent: 10,
+      undergroundOverride: null,
+      rawShare: 0.5,
+      pumpStarts: 4,
+      roofFactor: 1.2,
+      roofTankCount: own(1),
+      roofTankOverride: null,
+      inlet: { material: 'HDPE', outside: own(90), wall: own(5.4), length: 50 },
+      meterDN: sample ? 'DN80' : null,
+    },
+    pump: {
+      transfer: {
+        running: own(1),
+        standby: 1,
+        flowOverride: null,
+        discharge: pipe(80, 100, { inside: 82.8 }),
+        suction: pipe(100, 10, { inside: 108.2 }),
+        staticHead: own(78),
+        localLossRatio: 0.3,
+        freeHead: 2,
+        reserveRatio: 0.1,
+        headOverride: null,
+      },
+      booster: {
+        sourceRouteId: 'c1',
+        pumpCount: 2,
+        flowOverride: null,
+        discharge: pipe(50, 15, { outside: 60.3, wall: 3.91 }),
+        suction: pipe(65, 20, { outside: 73, wall: 5.16 }),
+        staticHead: own(0),
+        localLossRatio: 1,
+        freeHead: 15,
+        reserveRatio: 0.05,
+        headOverride: null,
+      },
+      vessel: { startsPerHour: 30, p1: 1.5, p2: 0.5, volumeOverride: null, pn: 'PN10' },
+    },
+    cold: {
+      aOverride: null,
+      routes: [
+        route('ch-2wc', 'Căn hộ điển hình 2WC', 'branch', [], {
+          lavabo: 2, shower: 2, sink: 1, toilet: 2, tap: 3, washer: 1,
+        }),
+        route('wc-t1', 'WCCC tầng 1', 'branch', [], { lavabo: 1, toilet: 1, tap: 1 }),
+        route('shop-wc', 'Shophouse điển hình', 'branch', [], { lavabo: 2, toilet: 2, tap: 2 }),
+        route('tang-dh', 'Cấp nước tầng ĐH', 'riser', [['ch-2wc', 13]], {}),
+        route('shop-truc', 'Cấp nước Shophouse', 'riser', [['shop-wc', 12]], {}),
+        route('c1', 'Trục đứng cấp nước C1 (phân vùng 1 tầng: 21, 20, 19)', 'boosted', [['tang-dh', 3]], {}, [19, 21]),
+        route('c2', 'Trục đứng cấp nước C2 (phân vùng 2 tầng: 18, 17, 16, 15, 14)', 'gravity', [['tang-dh', 5]], {}, [14, 18], true),
+        route('c3', 'Trục đứng cấp nước C3 (phân vùng 3 tầng: 13, 12, 11, 10, 9)', 'gravity', [['tang-dh', 5]], {}, [9, 13], true),
+        route('c4', 'Trục đứng cấp nước C4 (phân vùng 4 tầng: 8, 7, 6, 5, 4)', 'gravity', [['tang-dh', 5]], {}, [4, 8], true),
+        route('c5', 'Trục đứng cấp nước C5 (phân vùng 5 tầng: 3, 2, 1, B1, B2, B3)', 'gravity', [['wc-t1', 1], ['shop-truc', 1]], { tap: 12 }, [-3, 3], true),
+      ],
+      total: { material: 'PPR', pn: 10, sizeOverride: null },
+    },
+    drainage: {
+      groups: [
+        group('xi-dh', 'Ống đứng thoát xí trục điển hình', 'stack', 'tang-dh', ['toilet'], 56),
+        group('rua-dh', 'Ống đứng thoát rửa trục điển hình', 'stack', 'tang-dh', ['lavabo', 'shower'], 56),
+        group('giat-dh', 'Ống đứng thoát máy giặt trục điển hình', 'stack', 'tang-dh', ['washer'], 56),
+        group('bep-dh', 'Ống đứng thoát bếp trục điển hình', 'stack', 'tang-dh', ['sink'], 56),
+        group('xi-gom', 'Ống đứng gom thoát xí', 'stack', 'TOTAL', ['toilet', 'urinal'], 50),
+        group('rua-gom', 'Ống đứng gom thoát rửa', 'stack', 'TOTAL', ['lavabo', 'shower'], 50),
+        group('giat-gom', 'Ống đứng gom thoát nước máy giặt', 'stack', 'TOTAL', ['washer'], 50),
+        group('bep-gom', 'Ống đứng gom thoát nước bếp', 'stack', 'TOTAL', ['sink'], 50),
+        group('thong-hoi', 'Ống thông hơi (trục gom)', 'vent', 'TOTAL', ['toilet', 'urinal', 'lavabo', 'sink', 'shower', 'washer'], 100),
+        group('xi-ngang', 'Ống ngang gom thoát xí', 'horizontal', 'TOTAL', ['toilet', 'urinal'], 50),
+        group('rua-ngang', 'Ống ngang gom thoát rửa', 'horizontal', 'TOTAL', ['lavabo', 'shower'], 50),
+        group('giat-ngang', 'Ống ngang gom thoát nước máy giặt', 'horizontal', 'TOTAL', ['washer'], 50),
+        group('bep-ngang', 'Ống ngang gom thoát nước bếp', 'horizontal', 'TOTAL', ['sink'], 50),
+      ],
+    },
+    storm: {
+      q5: 484.6,
+      areas: [
+        stormArea('mai-phang', 'Mái phẳng kỹ thuật', {
+          planArea: own(110), wallArea: own(0), devices: [stack(110), funnel(150)],
+        }),
+        stormArea('mai-nghieng', 'Mái nghiêng bên ngoài', {
+          planArea: own(152), wallArea: own(525), devices: [funnel(100), stack(110)],
+        }),
+        stormArea('logia', 'Lô gia', {
+          kind: 'loggia', planArea: own(3.2), wallArea: own(18), devices: [funnel(65), stack(75)],
+        }),
+        stormArea('truc-logia', 'Trục thoát Lô gia 1', {
+          kind: 'trunk', sourceId: 'logia', multiplier: own(16), devices: [stack(110)],
+        }),
+        stormArea('giai-nhiet', 'Hốc kỹ thuật giàn nóng', {
+          kind: 'condenser', planArea: own(4.6), wallArea: own(5), devices: [funnel(50), stack(60)],
+        }),
+      ],
+      roofTotalDevices: [funnel(100), stack(110), funnel(150), horizontal(150), horizontal(200), horizontal(250)],
+    },
+    septic: { inflowRatio: 0.6, waterHeight: own(2.6), surfaceOverride: null },
+    grease: {
+      mealRatio: 0.4,
+      mealsOverride: null,
+      wastePerMeal: 23,
+      hours: 1.5,
+      factor: 1.5,
+      waterHeight: own(2.6),
+      surfaceOverride: null,
+    },
+  };
 }
 
-/** Miền giá trị đầu vào: Zod và InputNumber cùng dùng. */
-export const INPUT_LIMITS: Record<NumericInputKey, InputLimit> = {
-  floors: { label: 'Số tầng nổi', unit: 'tầng', min: 3, max: 30, integer: true, step: 1 },
-  basements: { label: 'Số tầng hầm', unit: 'tầng', min: 0, max: 3, integer: true, step: 1 },
-  floorHeight: { label: 'Chiều cao trung bình tầng', unit: 'm', min: 2.5, max: 6, integer: false, step: 0.1 },
-  apartmentsPerFloor: { label: 'Số căn hộ/tầng', unit: 'căn', min: 1, max: 50, integer: true, step: 1 },
-  peoplePerApartment: { label: 'Số người/căn hộ', unit: 'người', min: 1, max: 10, integer: true, step: 1 },
-  waterStandard: { label: 'Tiêu chuẩn dùng nước', unit: 'lít/người/ngày', min: 50, max: 300, integer: false, step: 10 },
-  kDay: { label: 'Hệ số không điều hòa ngày', unit: 'hệ số', min: 1, max: 1.5, integer: false, step: 0.05 },
-  kHour: { label: 'Hệ số không điều hòa giờ', unit: 'hệ số', min: 1, max: 3, integer: false, step: 0.1 },
-  undergroundDays: { label: 'Thời gian dự trữ bể ngầm', unit: 'ngày', min: 0.5, max: 3, integer: false, step: 0.5 },
-  roofHours: { label: 'Thời gian dự trữ bể mái', unit: 'giờ', min: 1, max: 24, integer: false, step: 1 },
-};
+export const createSampleProject = (): ProjectInput => build(true);
 
-export const PROJECT_NAME_LABEL = 'Tên dự án';
-export const PROJECT_NAME_MAX_LENGTH = 120;
+export const createEmptyProject = (): ProjectInput => build(false);
 
-export const DEFAULT_INPUT: WaterSystemInput = {
-  projectName: 'Công trình mới',
-  floors: 5,
-  basements: 1,
-  floorHeight: 3.3,
-  apartmentsPerFloor: 4,
-  peoplePerApartment: 4,
-  waterStandard: 150,
-  kDay: 1.2,
-  kHour: 1.8,
-  undergroundDays: 1,
-  roofHours: 4,
-};
+export function newId(): string {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+}
 
-export const SAMPLE_INPUT: WaterSystemInput = {
-  projectName: 'Chung cư An Phú Riverside (demo)',
-  floors: 15,
-  basements: 2,
-  floorHeight: 3.4,
-  apartmentsPerFloor: 8,
-  peoplePerApartment: 4,
-  waterStandard: 180,
-  kDay: 1.25,
-  kHour: 1.7,
-  undergroundDays: 1,
-  roofHours: 4,
-};
+export const emptyFixtures = (): Record<Fixture, NumberInput> =>
+  Object.fromEntries(FIXTURES.map((fixture) => [fixture, null])) as Record<Fixture, NumberInput>;
+
+export function newArea(category: WaterArea['category']): WaterArea {
+  return {
+    id: newId(),
+    name: category === 'domestic' ? 'Khu vực mới' : 'Nhu cầu kỹ thuật mới',
+    category,
+    method: category === 'domestic' ? 'person' : 'area',
+    peopleMode: 'direct',
+    people: null,
+    units: null,
+    personsPerUnit: null,
+    area: null,
+    rate: null,
+    shifts: null,
+    isResidential: false,
+    note: '',
+  };
+}
+
+export function newRoute(type: RouteType): ColdRoute {
+  return {
+    id: newId(),
+    name: 'Tuyến mới',
+    type,
+    floorFrom: null,
+    floorTo: null,
+    components: [],
+    extra: emptyFixtures(),
+    material: 'PPR',
+    pn: 10,
+    sizeOverride: null,
+    includeInTotal: false,
+  };
+}
+
+export function newDrainItem(fixture: DrainFixture): DrainGroup['items'][number] {
+  return { fixture, countSource: null, manualCount: null };
+}
+
+export const defaultTotalFactor = (type: DrainGroupType) => (type === 'vent' ? 0.5 : 1);
+
+export function newDrainGroup(type: DrainGroupType): DrainGroup {
+  return {
+    id: newId(),
+    name: 'Trục thoát mới',
+    type,
+    items: [newDrainItem('toilet')],
+    totalFactor: defaultTotalFactor(type),
+    length: null,
+    material: 'uPVC',
+    pn: 8,
+    sizeOverride: null,
+  };
+}
+
+export function newStormArea(kind: StormArea['kind']): StormArea {
+  return {
+    id: newId(),
+    name: 'Khu vực mới',
+    kind,
+    planArea: null,
+    wallArea: null,
+    factorK: 2,
+    sourceId: null,
+    multiplier: null,
+    devices: [],
+  };
+}
+
+/** Giá trị mặc định của một trường "mặc định – có thể sửa" hoặc "tự tính" theo đường dẫn. */
+export function defaultValueFor(input: ProjectInput, path: string): unknown {
+  if (/Override$/i.test(path)) return null;
+  const group = /^drainage\.groups\.(\d+)\.(totalFactor|material|pn)$/.exec(path);
+  if (group) {
+    const type = input.drainage.groups[Number(group[1])]?.type ?? 'stack';
+    return group[2] === 'totalFactor' ? defaultTotalFactor(type) : group[2] === 'material' ? 'uPVC' : 8;
+  }
+  const route = /^cold\.(?:routes\.\d+|total)\.(material|pn)$/.exec(path);
+  if (route) return route[1] === 'material' ? 'PPR' : 10;
+  if (/^storm\.areas\.\d+\.factorK$/.test(path)) return 2;
+  if (/^pump\.\w+\.\w+\.c$/.test(path)) return 140;
+  return path
+    .split('.')
+    .reduce<unknown>((node, key) => (node as Record<string, unknown> | undefined)?.[key], createEmptyProject());
+}

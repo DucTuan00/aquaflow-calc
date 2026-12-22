@@ -7,18 +7,11 @@ import {
 } from '@ant-design/icons';
 import { App, Button, Space, Tooltip } from 'antd';
 import saveAs from 'file-saver';
-import { forwardRef, type ReactNode, useCallback, useEffect, useImperativeHandle, useMemo, useRef } from 'react';
+import { type ReactNode, useCallback, useEffect, useRef } from 'react';
 import { type ReactZoomPanPinchRef, TransformComponent, TransformWrapper } from 'react-zoom-pan-pinch';
-import type { SchematicData } from '../../types/waterSystem';
-import { Annotations } from './parts/Annotations';
-import { FloorStack } from './parts/FloorStack';
-import { PumpStation } from './parts/PumpStation';
-import { COLORS, FONT_FAMILY } from './parts/primitives';
-import { Risers } from './parts/Risers';
-import { RoofTank } from './parts/RoofTank';
-import { SepticTank } from './parts/SepticTank';
-import { UndergroundTank } from './parts/UndergroundTank';
-import { computeSchematicLayout, svgToBlob, svgToPng } from './svgUtils';
+import type { Drawing } from './canvas';
+import { SchematicSvg } from './SchematicSvg';
+import { svgToBlob, svgToPng } from './svgUtils';
 
 const MIN_SCALE = 0.1;
 const MAX_SCALE = 8;
@@ -26,23 +19,14 @@ const MAX_SCALE = 8;
 const TOOLBAR_SPACE = 46;
 const PADDING = 8;
 
-interface WaterSchematicProps {
-  data: SchematicData;
-  exportDisabled: boolean;
-}
 
-export const WaterSchematic = forwardRef<SVGSVGElement, WaterSchematicProps>(function WaterSchematic(
-  { data, exportDisabled },
-  ref,
-) {
+/** Khung xem bản vẽ: kéo, phóng to, vừa màn hình, xuất PNG/SVG. */
+export function WaterSchematic({ drawing }: { drawing: Drawing }) {
+  const { width, height } = drawing;
   const { message } = App.useApp();
   const containerRef = useRef<HTMLDivElement>(null);
   const transformRef = useRef<ReactZoomPanPinchRef>(null);
   const svgRef = useRef<SVGSVGElement>(null);
-  useImperativeHandle(ref, () => svgRef.current!, []);
-
-  const layout = useMemo(() => computeSchematicLayout(data), [data]);
-  const { width, height } = layout;
 
   const fitToScreen = useCallback(
     (animationTime = 0) => {
@@ -63,7 +47,7 @@ export const WaterSchematic = forwardRef<SVGSVGElement, WaterSchematicProps>(fun
     [width, height],
   );
 
-  // Tự vừa màn hình lúc đầu, khi số tầng đổi và khi khung đổi kích thước.
+  // Tự vừa màn hình lúc đầu, khi kích thước bản vẽ đổi và khi khung đổi kích thước.
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return undefined;
@@ -99,9 +83,9 @@ export const WaterSchematic = forwardRef<SVGSVGElement, WaterSchematicProps>(fun
     message.success('Đã xuất file SVG');
   };
 
-  const tool = (title: string, icon: ReactNode, onClick: () => void, disabled = false) => (
+  const tool = (title: string, icon: ReactNode, onClick: () => void) => (
     <Tooltip title={title}>
-      <Button aria-label={title} icon={icon} onClick={onClick} disabled={disabled} />
+      <Button aria-label={title} icon={icon} onClick={onClick} />
     </Tooltip>
   );
 
@@ -111,8 +95,8 @@ export const WaterSchematic = forwardRef<SVGSVGElement, WaterSchematicProps>(fun
         {tool('Phóng to', <ZoomInOutlined />, () => void transformRef.current?.zoomIn(0.25))}
         {tool('Thu nhỏ', <ZoomOutOutlined />, () => void transformRef.current?.zoomOut(0.25))}
         {tool('Vừa màn hình', <ExpandOutlined />, () => fitToScreen(200))}
-        {tool('Xuất ảnh PNG', <PictureOutlined />, () => void exportPng(), exportDisabled)}
-        {tool('Xuất SVG', <DownloadOutlined />, exportSvg, exportDisabled)}
+        {tool('Xuất ảnh PNG', <PictureOutlined />, () => void exportPng())}
+        {tool('Xuất SVG', <DownloadOutlined />, exportSvg)}
       </Space.Compact>
 
       <TransformWrapper
@@ -126,32 +110,9 @@ export const WaterSchematic = forwardRef<SVGSVGElement, WaterSchematicProps>(fun
         onInit={() => fitToScreen()}
       >
         <TransformComponent wrapperStyle={{ width: '100%', height: '100%' }}>
-          <svg
-            ref={svgRef}
-            xmlns="http://www.w3.org/2000/svg"
-            width={width}
-            height={height}
-            viewBox={`0 0 ${width} ${height}`}
-            fontFamily={FONT_FAMILY}
-            role="img"
-            aria-label="Sơ đồ nguyên lý cấp thoát nước"
-          >
-            <rect x={0} y={0} width={width} height={height} fill={COLORS.white} />
-            <FloorStack layout={layout} />
-            <RoofTank layout={layout} volume={data.roofTankVolume} />
-            <UndergroundTank layout={layout} volume={data.undergroundTankVolume} />
-            <SepticTank layout={layout} volume={data.septicVolume} />
-            <PumpStation layout={layout} flow={data.pumpFlow} head={data.pumpHead} power={data.pumpPower} />
-            <Risers data={data} layout={layout} />
-            <Annotations
-              layout={layout}
-              roofElevation={data.roofElevation}
-              projectName={data.projectName}
-              showValve={data.prvFloors.length > 0}
-            />
-          </svg>
+          <SchematicSvg ref={svgRef} drawing={drawing} />
         </TransformComponent>
       </TransformWrapper>
     </div>
   );
-});
+}
