@@ -1,0 +1,139 @@
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  overflow-x: hidden;
+}
+
+.app-layout {
+  height: 100vh;
+}
+
+.app-content {
+  flex: 1;
+  min-height: 0;
+}
+
+.ant-layout-header.app-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  height: auto;
+  min-height: 56px;
+  padding: 8px 16px;
+  line-height: 1.4;
+}
+
+.app-title {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  min-width: 0;
+  flex: 1 1 260px;
+  color: #fff;
+}
+
+.app-title strong {
+  font-size: 18px;
+  white-space: nowrap;
+}
+
+.app-title span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.85;
+}
+
+.panel-left {
+  height: 100%;
+  overflow: auto;
+  padding: 12px;
+}
+
+.panel-right {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  padding: 0 12px 12px;
+  overflow: hidden;
+}
+
+.input-alert {
+  margin-top: 12px;
+}
+
+.input-alert .ant-alert-description {
+  max-height: 44px;
+  overflow: auto;
+}
+
+.result-tabs {
+  flex: 1;
+  min-height: 0;
+}
+
+.result-tabs > .ant-tabs-content-holder {
+  min-height: 0;
+}
+
+.result-tabs > .ant-tabs-content-holder > .ant-tabs-content,
+.result-tabs > .ant-tabs-content-holder > .ant-tabs-content > .ant-tabs-tabpane {
+  height: 100%;
+}
+
+.table-tab {
+  height: 100%;
+  overflow: auto;
+  /* Bù lề âm của Row gutter để không sinh thanh cuộn ngang. */
+  padding: 0 6px;
+}
+
+.schematic {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid #d9d9d9;
+  border-radius: 4px;
+  background: #fff;
+  cursor: grab;
+}
+
+.schematic:active {
+  cursor: grabbing;
+}
+
+.schematic-toolbar {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+}
+
+.kpi-card {
+  height: 100%;
+}
+
+.stacked {
+  height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.stacked .panel-left,
+.stacked .panel-right {
+  height: auto;
+  overflow: visible;
+}
+
+.stacked .schematic {
+  height: 70vh;
+  min-height: 420px;
+}

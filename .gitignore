@@ -1,0 +1,9 @@
+# Tài liệu tham khảo local của khách hàng (CAD, spec, Excel mẫu có số liệu)
+_references/
+*.dwg
+*.dxf
+node_modules/
+dist/
+*.local
+*.log
+*.tsbuildinfo
