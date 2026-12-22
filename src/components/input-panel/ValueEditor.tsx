@@ -12,14 +12,20 @@ interface FieldInputProps {
   path: string;
   label: string;
   compact?: boolean;
+  unit?: string;
+  /** Viền vàng và chữ mờ "Nhập" khi ô cần nhập còn trống; màu đỏ chỉ dành cho giá trị sai. */
+  missing?: boolean;
 }
 
 /** Ô nhập theo đường dẫn; lỗi kiểm tra dữ liệu làm viền ô đỏ (thông báo do nơi gọi hiển thị). */
-export function FieldInput({ path, label, compact }: FieldInputProps) {
+export function FieldInput({ path, label, compact, unit, missing }: FieldInputProps) {
   const { input, calculation, setValue } = useProject();
   const meta = fieldMeta(path, input);
   const raw = getAt(input, path);
-  const status = calculation.issues.some((issue) => issue.path === path) ? ('error' as const) : undefined;
+  // Ô chưa nhập thì chỉ là "cần nhập", không tính là sai.
+  const empty = Boolean(missing) && (raw === null || raw === '');
+  const status = !empty && calculation.issues.some((issue) => issue.path === path) ? ('error' as const) : undefined;
+  const className = empty ? 'input-missing' : undefined;
   const size = compact ? ('small' as const) : ('middle' as const);
 
   if (meta.kind === 'select') {
@@ -28,6 +34,7 @@ export function FieldInput({ path, label, compact }: FieldInputProps) {
         aria-label={label}
         size={size}
         status={status}
+        className={className}
         style={{ width: '100%' }}
         popupMatchSelectWidth={false}
         value={(raw as string | number | null) ?? undefined}
@@ -44,6 +51,8 @@ export function FieldInput({ path, label, compact }: FieldInputProps) {
         aria-label={label}
         size={size}
         status={status}
+        className={className}
+        placeholder={empty ? 'Nhập' : undefined}
         value={(raw as string | null) ?? ''}
         onChange={(event) => setValue(path, event.target.value)}
       />
@@ -54,7 +63,9 @@ export function FieldInput({ path, label, compact }: FieldInputProps) {
       aria-label={label}
       size={size}
       status={status}
-      placeholder={meta.placeholder}
+      className={className}
+      placeholder={empty ? 'Nhập' : meta.placeholder}
+      unit={unit}
       value={raw as number | null}
       onChange={(value) => setValue(path, value)}
     />

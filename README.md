@@ -17,6 +17,56 @@ npm run preview    # chạy thử bản đóng gói
 
 Trên Windows, nếu `npm test` báo `Cannot read properties of undefined (reading 'config')` thì thư mục hiện hành đang có ký tự ổ đĩa viết thường (`d:\...`); chuyển vào bằng `D:\...` rồi chạy lại.
 
+## Giao diện
+
+Mỗi mục C.x chỉ hiện những gì cần **nhập** và **kết quả**. Phần còn lại nằm ở hai nơi:
+
+- **Hiệu chỉnh chuyên sâu** (mặc định đóng): hệ số, vật liệu, PN, chọn cỡ tay và các giá trị mặc định khác; tiêu đề ghi số giá trị đã sửa.
+- **Xem chi tiết phép tính:** mọi ô của bảng tính, gồm hằng số, giá trị liên kết, công thức và địa chỉ ô.
+
+C.4, C.5, C.6 là danh sách mỗi tuyến, trục, khu vực một dòng; thành phần và thiết bị sửa trong ngăn "Sửa". Điền riêng phần Nhập (kể cả ngăn "Sửa") là đủ để ra mọi kết quả. Ô còn trống có viền vàng; màu đỏ chỉ dành cho giá trị sai. Cách chia ô giữa các phần khai báo ở `src/components/pages/simpleView.ts`.
+
+Sơ đồ nguyên lý: xem mục bên dưới.
+
+## Sơ đồ nguyên lý
+
+Hai bản vẽ riêng, cấp nước và thoát nước. Mỗi bản xuất được PNG, SVG (`so-do-cap-nuoc`, `so-do-thoat-nuoc`); file Excel chứa cả hai ở sheet `SoDoNguyenLy`, mỗi bản một trang in, khổ A4 dọc, chuyển sang A3 dọc khi chữ in trên A4 nhỏ hơn khoảng 6 pt. Nhà cao mở ở mức chữ đọc được, nhìn từ trên xuống; nút "Vừa màn hình" thu trọn bản vẽ.
+
+### Chia zone cấp nước
+
+Xếp loại nhà theo số tầng nổi. "Level" là thứ tự đếm từ tầng thấp nhất (gồm hầm) lên.
+
+| Số tầng nổi | Cách chia |
+|---|---|
+| dưới 5 | một ống đứng cho cả nhà, không bơm tăng áp |
+| 5 đến 10 | zone 1 là 3 level cao nhất (bơm tăng áp), còn lại R level tự chảy: R ≤ 3 một zone; R 4–6 chia 3 + phần còn lại; R ≥ 7 chia 4 + phần còn lại |
+| 11 đến 39 | zone 1 là 3 level cao nhất (bơm tăng áp), còn lại chia đều thành zone tối đa 5 level, phần dư dồn cho zone trên |
+| từ 40 | hai đoạn: bể trung gian ở level 20; mỗi đoạn có zone tăng áp 3 level trên cùng, còn lại chia như nhà 11–39 tầng |
+
+C.3 chỉ tính một cấp bơm chuyển, một bể mái và một cụm tăng áp, nên bể trung gian, bơm tăng áp đoạn dưới và bơm chuyển thứ hai ghi "chưa tính".
+
+Kết hợp với C.4 (nguồn đường kính duy nhất): khi các trục tăng áp, tự chảy đã khai tầng phủ mỗi level đúng một lần, zone cao nhất của mỗi đoạn là tăng áp và không trục nào vắt qua hai đoạn (nhà dưới 5 tầng: một phạm vi, tự chảy), sơ đồ vẽ theo C.4, cho phép nhiều trục song song cùng phạm vi. Ngược lại sơ đồ tự chia theo bảng trên, chỉ lấy tên và đường kính của trục C.4 trùng đúng loại và phạm vi; trục không trùng ghi "D chưa có".
+
+### Thoát nước
+
+Căn cứ TCVN 4474:1987 (ống thông hơi cao hơn mái 0,7 m, một ống chung cho nhiều ống đứng, ống kiểm tra, bơm nước thải có dự phòng, nước mưa ra hệ thống thoát mưa ngoài nhà) và bài giải pháp thông hơi của Đại học Kiến trúc Hà Nội (số 54-2024).
+
+- Trục xí, rửa, máy giặt, bếp và đường kính theo C.5; trục mưa riêng theo C.6.
+- Dưới 5 tầng: không có ống đứng thông hơi, ống thoát kéo vượt mái 0,7 m.
+- Từ 5 tầng: một ống đứng thông hơi chung, nối với các ống đứng thoát ở đỉnh, cách 5 tầng một lần và ở tầng 1.
+- Ống kiểm tra ở tầng 1 và tầng trên cùng; nhà trên 5 tầng thì 3 tầng một cái.
+- Xí qua bể tự hoại, bếp qua bể tách mỡ, nước xám vào thẳng hố ga nước thải; nước mưa ra hố ga riêng.
+- Có tầng hầm: hố thu ở hầm thấp nhất, 1 bơm chìm làm việc và 1 dự phòng. Thoát sàn hầm chưa tính.
+
+## Đường kính thoát tối thiểu
+
+| Ống | Đường kính ngoài nhỏ nhất |
+|---|---|
+| Ống đứng thoát xí hoặc tiểu | D110 |
+| Ống đứng nước xám (rửa, máy giặt, bếp) | D90 |
+| Ống ngang có thoát xí | D110 |
+| Ống ngang khác, ống thông hơi | Không giới hạn |
+
 ## Kiến trúc
 
 | Thư mục | Nội dung |
@@ -33,13 +83,11 @@ Mỗi giá trị tính ra là một `CalcRow` mang đủ: kết quả, công th�
 ## Sửa công thức và bảng tra
 
 - **Công thức:** `src/engine/sheets/c*.ts`. Mỗi dòng có ba phần phải sửa cùng nhau: `compute` (tính trên web), `formula` (chữ hiển thị), `excel` (công thức trong file xuất).
-- **Bảng tra** (ống PPR, đồng hồ, βmax, trị số a và K, đương lượng, bảng 7-5, đường kính tối thiểu của ống đứng, thoát mưa): `src/engine/lookupTables.ts`. Số liệu trích từ sheet `C.0 Database`; `lookupTables.test.ts` đối chiếu lại với bảng tính.
+- **Bảng tra** (ống PPR, đồng hồ, βmax, trị số a và K, đương lượng, bảng 7-5, đường kính tối thiểu của ống thoát, thoát mưa): `src/engine/lookupTables.ts`. Số liệu trích từ sheet `C.0 Database`; `lookupTables.test.ts` đối chiếu lại với bảng tính.
 - **Giá trị mặc định và dữ liệu mẫu:** `src/constants/defaults.ts`.
 - **Điều kiện đầu vào:** `src/engine/validation.ts`.
 - **Chữ tĩnh, độ rộng cột, ô gộp của file Excel:** `src/services/excel/layouts.ts`.
-- **Sơ đồ nguyên lý:** `src/components/schematic/` (`schematicData.ts` lấy số liệu, `layout.ts` và `parts/` bố trí).
-
-Kết quả khách xác nhận về các công thức của bảng tính và những điểm còn mở được ghi ở [docs/DIEM_CAN_XAC_NHAN.md](docs/DIEM_CAN_XAC_NHAN.md).
+- **Sơ đồ nguyên lý:** `src/components/schematic/` (`schematicData.ts` lấy số liệu, `zoning.ts` chia zone, `layout.ts` và `parts/` bố trí).
 
 ## Kiểm thử
 

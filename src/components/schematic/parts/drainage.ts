@@ -1,19 +1,45 @@
-// Thoát nước: trục điển hình, thông hơi, thoát mưa và nơi xả.
-import type { DrainDestination, SchematicData } from '../../../types/waterSystem';
-import { COLORS, type Canvas } from '../canvas';
+// Thoát nước: trục đứng theo C.5, thông hơi, ống kiểm tra, thoát mưa, hố thu tầng hầm và nơi xả.
+import type { DrainDestination, SchematicData, SchematicStack } from '../../../types/waterSystem';
+import { COLORS, FONT, type Canvas } from '../canvas';
 import { wrapText } from '../svgUtils';
-import { MISSING, show, type Building } from './shared';
+import { MISSING, show, type Building, type Level } from './shared';
 
-export const STACK_WIDTH = 90;
-const VENT_WIDTH = 76;
-const RAIN_WIDTH = 100;
-const OUTLET_WIDTH = 100;
-const OUTLET_GAP = 8;
+/** Sàn mái: chừa chỗ phía trên cho tên trục, ống vượt mái và ống mưa. */
+export const DRAINAGE_ROOF_Y = 124;
+/** Khoảng từ đáy công trình tới khung tên: ống xả ngang, bể xử lý và hố ga. */
+export const DRAINAGE_UNDERGROUND = 232;
+/** Trục thoát đầu tiên, bên phải cột cao độ; có tầng hầm thì lùi thêm chỗ cho hố thu. */
+const START = 184;
+const START_WITH_SUMP = 250;
+const STACK_WIDTH = 112;
+const VENT_WIDTH = 108;
+const RAIN_WIDTH = 130;
+const OUTLET_WIDTH = 126;
+const OUTLET_GAP = 10;
+const OUTLET_STEP = OUTLET_WIDTH + OUTLET_GAP;
+const MANHOLE_WIDTH = 200;
+const RAIN_BOX_WIDTH = 150;
+const BOX_HEIGHT = 52;
+/** Cao độ hàng bể xử lý và hàng hố ga, tính từ đáy công trình. */
+const TANK_ROW = 78;
+const MANHOLE_ROW = 156;
+/** Ống thông hơi vươn khỏi mái (vẽ tượng trưng cho 0,7 m). */
+const ABOVE_ROOF = 14;
+/** Nhà dưới số tầng này không có ống đứng thông hơi, ống thoát tự kéo vượt mái. */
+const VENT_STACK_FROM = 5;
+/** Cứ chừng này tầng ống thông hơi nối với ống đứng thoát một lần. */
+const VENT_TIE_EVERY = 5;
+const INSPECTION_EVERY = 3;
+/** Nhà trên số tầng này thì đặt ống kiểm tra cách nhau `INSPECTION_EVERY` tầng. */
+const INSPECTION_ABOVE = 5;
 
-type Outlet = DrainDestination | 'rain';
-
+/**
+ * Thứ tự nơi xả từ trái sang. Trục đứng xếp theo đúng thứ tự này và ống xả ngang của nơi đứng sau
+ * đi thấp hơn, nên không ống nào cắt ống đi nơi khác, dù người dùng khai trục theo thứ tự nào.
+ */
+const OUTLET_ORDER: readonly DrainDestination[] = ['septic', 'sewer', 'grease'];
 /** Cao độ ống xả ngang của từng nơi xả, tính từ đáy công trình. */
-const RUN_OFFSET: Record<Outlet, number> = { septic: 16, grease: 30, sewer: 44, rain: 58 };
+const RUN_OFFSET: Record<DrainDestination | 'rain', number> = { septic: 16, sewer: 32, grease: 48, rain: 64 };
 
 const shortStackName = (name: string) => {
   const short = name
@@ -25,67 +51,161 @@ const shortStackName = (name: string) => {
 
 const diameterText = (value: number | null) => (value === null ? `D ${MISSING}` : `D${show(value, 0)}`);
 
-function outletsOf(data: SchematicData): Outlet[] {
-  const used = new Set<Outlet>(data.stacks.map((stack) => stack.destination));
-  return [...(['septic', 'grease', 'sewer'] as const).filter((outlet) => used.has(outlet)), 'rain'];
+const hasVentStack = (data: SchematicData) => data.floors! >= VENT_STACK_FROM;
+
+export interface DrainageGeometry {
+  startX: number;
+  /** Nơi xả đang được dùng, theo thứ tự từ trái sang. */
+  outlets: DrainDestination[];
+  stacks: SchematicStack[];
+  ventX: number;
+  rainX: number;
+  /** Hố ga thoát nước thải; null khi không có gì đổ vào. */
+  manhole: { x: number; width: number } | null;
+  rainBoxX: number;
+  /** Mép phải của cả khu thoát nước. */
+  right: number;
 }
 
-/** Bề rộng khu thoát nước theo số trục. */
-export function drainageWidth(data: SchematicData): number {
-  const columns = data.stacks.length * STACK_WIDTH + (data.vents.length > 0 ? VENT_WIDTH : 0) + RAIN_WIDTH;
-  return Math.max(columns, outletsOf(data).length * (OUTLET_WIDTH + OUTLET_GAP));
+export function drainageGeometry(data: SchematicData): DrainageGeometry {
+  const startX = data.basements! > 0 ? START_WITH_SUMP : START;
+  const stacks = [...data.stacks].sort((a, b) => OUTLET_ORDER.indexOf(a.destination) - OUTLET_ORDER.indexOf(b.destination));
+  const outlets = OUTLET_ORDER.filter((outlet) => stacks.some((stack) => stack.destination === outlet));
+  const ventX = startX + stacks.length * STACK_WIDTH + 14;
+  const rainX = ventX + (hasVentStack(data) ? VENT_WIDTH : 0) + 20;
+  const manhole =
+    outlets.length > 0 || data.basements! > 0 ? { x: startX, width: Math.max(outlets.length * OUTLET_STEP - OUTLET_GAP, MANHOLE_WIDTH) } : null;
+  // Hố ga mưa nằm ngay dưới ống mưa nếu được, không thì sát hố ga nước thải.
+  const rainBoxX = Math.max(manhole ? manhole.x + manhole.width + OUTLET_GAP : startX, rainX - RAIN_BOX_WIDTH / 2);
+  const right = Math.max(rainX + RAIN_WIDTH - 20, rainBoxX + RAIN_BOX_WIDTH);
+  return { startX, outlets, stacks, ventX, rainX, manhole, rainBoxX, right };
 }
 
-export function drawDrainage(canvas: Canvas, data: SchematicData, building: Building, startX: number) {
+export function drainageNotes(data: SchematicData): string[] {
+  return !hasVentStack(data) && data.vents.length > 0
+    ? ['Nhà dưới 5 tầng không vẽ ống đứng thông hơi: trục thông hơi khai ở C.5 không thể hiện trên hình.']
+    : [];
+}
+
+/** Đầu ống thông hơi trên mái. */
+function cap(canvas: Canvas, x: number, y: number, color: string) {
+  canvas.line([[x - 7, y], [x + 7, y]], color, 2);
+}
+
+/** Ký hiệu ống kiểm tra gắn bên phải ống đứng. */
+export function drawInspection(canvas: Canvas, x: number, y: number) {
+  canvas.rect(x + 2, y, 6, 7, COLORS.white, COLORS.drain, 1.5);
+}
+
+/** Tầng đặt ống kiểm tra: dưới cùng, trên cùng và, với nhà trên 5 tầng, cách nhau 3 tầng. */
+function inspectionFloors(floors: number): Set<number> {
+  const result = new Set([1, floors]);
+  if (floors > INSPECTION_ABOVE) for (let floor = 1; floor <= floors; floor += INSPECTION_EVERY) result.add(floor);
+  return result;
+}
+
+/** Tầng ống thông hơi nối ngang với ống đứng thoát: đỉnh, mỗi 5 tầng và tầng 1. */
+function ventTieFloors(floors: number): Set<number> {
+  const result = new Set([1]);
+  for (let floor = floors; floor >= 1; floor -= VENT_TIE_EVERY) result.add(floor);
+  return result;
+}
+
+function drawVentStack(canvas: Canvas, data: SchematicData, above: Level[], roofY: number, geometry: DrainageGeometry, stackXs: number[]) {
+  const { ventX } = geometry;
+  const ties = ventTieFloors(data.floors!);
+  const tied = above.filter((level) => ties.has(level.floor));
+  const tieY = (level: Level) => level.top + 4;
+
+  canvas.pipe([[ventX, tieY(tied[tied.length - 1])], [ventX, roofY - ABOVE_ROOF]], COLORS.vent, 2, '6 4');
+  cap(canvas, ventX, roofY - ABOVE_ROOF, COLORS.vent);
+  if (stackXs.length > 0) {
+    for (const level of tied) {
+      canvas.pipe([[stackXs[0], tieY(level)], [ventX, tieY(level)]], COLORS.vent, 2, '6 4');
+      // Chấm nối: ống ngang đi qua trục nào cũng là nối vào trục đó.
+      for (const x of stackXs) canvas.circle(x, tieY(level), 3, COLORS.vent, COLORS.vent);
+    }
+  }
+
+  canvas.text(ventX - 8, roofY - 58, 'Thông hơi', { bold: true });
+  const diameters = data.vents.length > 0 ? data.vents.slice(0, 2).map((vent) => diameterText(vent.diameter)) : [`D ${MISSING}`];
+  diameters.forEach((text, i) => canvas.text(ventX - 8, roofY - 41 + i * 16, text));
+  canvas.text(ventX + 9, roofY - 5, 'Vượt mái 0,7 m', { size: FONT.small });
+}
+
+/** Hố thu ở tầng hầm thấp nhất, bơm chìm đẩy riêng ra hố ga thoát nước thải. */
+function drawSump(canvas: Canvas, building: Building, manholeX: number) {
+  const { levels, baseY } = building;
+  const bottom = levels[levels.length - 1].bottom;
+  canvas.rect(186, bottom - 16, 48, 16, COLORS.waste, COLORS.wall);
+  for (const x of [198, 222]) canvas.circle(x, bottom - 8, 5, COLORS.drain);
+  const inletY = baseY + MANHOLE_ROW + BOX_HEIGHT / 2;
+  canvas.pipe([[210, bottom], [210, inletY], [manholeX, inletY]], COLORS.drain);
+  canvas.text(16, baseY + 20, 'Hố thu tầng hầm', { bold: true });
+  canvas.text(16, baseY + 37, 'Bơm chìm: 1 LV + 1 DP', { size: FONT.small });
+  canvas.text(16, baseY + 54, 'Thoát sàn hầm: chưa tính', { size: FONT.small });
+}
+
+function drawBox(canvas: Canvas, x: number, y: number, width: number, fill: string, title: string, detail: string) {
+  canvas.rect(x, y, width, BOX_HEIGHT, fill, COLORS.wall);
+  canvas.text(x + width / 2, y + 22, title, { bold: true, anchor: 'middle' });
+  canvas.text(x + width / 2, y + 41, detail, { anchor: 'middle' });
+}
+
+export function drawDrainage(canvas: Canvas, data: SchematicData, building: Building, geometry: DrainageGeometry) {
   const { levels, roofY, baseY } = building;
-  const aboveGround = levels.filter((level) => level.floor > 0);
-  const outlets = outletsOf(data);
-  const outletTop = baseY + 70;
-  const outletX = (outlet: Outlet) => startX + outlets.indexOf(outlet) * (OUTLET_WIDTH + OUTLET_GAP) + OUTLET_WIDTH / 2;
-  const stackX = (index: number) => startX + index * STACK_WIDTH + 26;
-  const ventX = startX + data.stacks.length * STACK_WIDTH + 14;
-  const rainX = ventX + (data.vents.length > 0 ? VENT_WIDTH : 0);
+  const { startX, outlets, stacks, rainX, manhole, rainBoxX } = geometry;
+  const above = levels.filter((level) => level.floor > 0);
+  const vented = hasVentStack(data);
+  const inspections = inspectionFloors(data.floors!);
+  const tankTop = baseY + TANK_ROW;
+  const manholeTop = baseY + MANHOLE_ROW;
+  const outletX = (outlet: DrainDestination) => startX + outlets.indexOf(outlet) * OUTLET_STEP + OUTLET_WIDTH / 2;
+  const stackXs = stacks.map((_, index) => startX + index * STACK_WIDTH + 26);
 
-  const drop = (x: number, top: number, outlet: Outlet, color: string) => {
-    const runY = baseY + RUN_OFFSET[outlet];
-    canvas.pipe([[x, top], [x, runY], [outletX(outlet), runY], [outletX(outlet), outletTop]], color);
-  };
-
-  data.stacks.forEach((stack, index) => {
-    const x = stackX(index);
-    drop(x, roofY + 6, stack.destination, COLORS.drain);
-    for (const level of aboveGround) canvas.pipe([[x - 18, level.mid - 2], [x, level.mid + 5]], COLORS.drain, 2);
-    const lines = wrapText(shortStackName(stack.name), STACK_WIDTH - 12, 11, 2, true);
-    lines.forEach((line, i) => canvas.text(x - 20, 188 + i * 14 - (lines.length - 1) * 14, line, { bold: true }));
-    canvas.text(x - 20, 202, diameterText(stack.diameter));
+  stacks.forEach((stack, index) => {
+    const x = stackXs[index];
+    // Có ống thông hơi chung thì trục dừng ở chỗ nối trên cùng, không thì kéo vượt mái.
+    const top = vented ? roofY + 4 : roofY - ABOVE_ROOF;
+    const runY = baseY + RUN_OFFSET[stack.destination];
+    // Nước xám đi thẳng vào hố ga, xí và bếp qua bể xử lý trước.
+    const end = stack.destination === 'sewer' ? manholeTop : tankTop;
+    canvas.pipe([[x, top], [x, runY], [outletX(stack.destination), runY], [outletX(stack.destination), end]], COLORS.drain);
+    for (const level of above) {
+      canvas.pipe([[x - 18, level.mid - 2], [x, level.mid + 5]], COLORS.drain, 2);
+      if (inspections.has(level.floor)) drawInspection(canvas, x, level.mid + 1);
+    }
+    if (!vented) {
+      cap(canvas, x, top, COLORS.drain);
+      canvas.text(x + 7, roofY - 18, 'Thông hơi vượt', { size: FONT.small });
+      canvas.text(x + 7, roofY - 5, 'mái 0,7 m', { size: FONT.small });
+    }
+    const lines = wrapText(shortStackName(stack.name), STACK_WIDTH - 12, FONT.base, 2, true);
+    lines.forEach((line, i) => canvas.text(x - 20, roofY - 52 - (lines.length - 1 - i) * 15, line, { bold: true }));
+    canvas.text(x - 20, roofY - 36, diameterText(stack.diameter));
   });
 
-  if (data.vents.length > 0) {
-    // Ống thông hơi nối đỉnh các trục và vươn lên khỏi mái.
-    canvas.pipe([[ventX, aboveGround[aboveGround.length - 1].mid], [ventX, 222]], COLORS.vent, 2, '6 4');
-    canvas.line([[ventX - 7, 222], [ventX + 7, 222]], COLORS.vent, 2);
-    if (data.stacks.length > 0) canvas.pipe([[stackX(0), roofY + 6], [ventX, roofY + 6]], COLORS.vent, 2, '6 4');
-    canvas.text(ventX - 8, 188, 'Thông hơi', { bold: true });
-    data.vents.slice(0, 2).forEach((vent, i) => canvas.text(ventX - 8, 202 + i * 13, diameterText(vent.diameter)));
-  }
+  if (vented) drawVentStack(canvas, data, above, roofY, geometry, stackXs);
 
-  const rain = rainX + 20;
-  canvas.path(`M ${rain - 9} ${roofY - 9} L ${rain + 9} ${roofY - 9} L ${rain} ${roofY} Z`, COLORS.white, COLORS.rain);
-  drop(rain, roofY, 'rain', COLORS.rain);
-  canvas.text(rain - 26, 174, 'Thoát mưa mái', { bold: true });
-  if (data.storm.length === 0) canvas.text(rain - 26, 188, MISSING);
-  data.storm.slice(0, 3).forEach((item, i) => canvas.text(rain - 26, 188 + i * 13, `${show(item.count, 0)} ống D${item.dn}`));
+  canvas.path(`M ${rainX - 9} ${roofY - 9} L ${rainX + 9} ${roofY - 9} L ${rainX} ${roofY} Z`, COLORS.white, COLORS.rain);
+  const rainRun = baseY + RUN_OFFSET.rain;
+  // Ống mưa chỉ bẻ ngang khi hố ga không nằm dưới nó.
+  const rainEnd = rainX >= rainBoxX + 16 ? rainX : rainBoxX + RAIN_BOX_WIDTH / 2;
+  const rainBend: [number, number][] = rainEnd > rainX ? [[rainX, rainRun], [rainEnd, rainRun]] : [];
+  canvas.pipe([[rainX, roofY], ...rainBend, [rainEnd, manholeTop]], COLORS.rain);
+  canvas.text(rainX - 26, roofY - 74, 'Thoát mưa mái', { bold: true });
+  if (data.storm.length === 0) canvas.text(rainX - 26, roofY - 57, MISSING);
+  data.storm.slice(0, 3).forEach((item, i) => canvas.text(rainX - 26, roofY - 57 + i * 16, `${show(item.count, 0)} ống D${item.dn}`));
 
   for (const outlet of outlets) {
+    if (outlet === 'sewer') continue;
     const x = outletX(outlet);
-    const [title, detail] = {
-      septic: ['Bể tự hoại', data.septicVolume === null ? MISSING : `${show(data.septicVolume)} m³`],
-      grease: ['Bể tách mỡ', data.greaseVolume === null ? MISSING : `${show(data.greaseVolume)} m³`],
-      sewer: ['Cống thải', 'ngoài nhà'],
-      rain: ['Cống thoát mưa', 'ngoài nhà'],
-    }[outlet];
-    canvas.rect(x - OUTLET_WIDTH / 2, outletTop, OUTLET_WIDTH, 52, outlet === 'rain' ? COLORS.room : COLORS.waste, COLORS.wall);
-    canvas.text(x, outletTop + 22, title, { bold: true, anchor: 'middle' });
-    canvas.text(x, outletTop + 40, detail, { anchor: 'middle' });
+    const [title, volume] = outlet === 'septic' ? ['Bể tự hoại', data.septicVolume] : ['Bể tách mỡ', data.greaseVolume];
+    drawBox(canvas, x - OUTLET_WIDTH / 2, tankTop, OUTLET_WIDTH, COLORS.waste, title as string, volume === null ? MISSING : `${show(volume as number)} m³`);
+    canvas.pipe([[x, tankTop + BOX_HEIGHT], [x, manholeTop]], COLORS.drain);
   }
+  if (manhole) drawBox(canvas, manhole.x, manholeTop, manhole.width, COLORS.waste, 'Hố ga thoát nước thải', 'ngoài nhà');
+  drawBox(canvas, rainBoxX, manholeTop, RAIN_BOX_WIDTH, COLORS.room, 'Hố ga thoát mưa', 'ngoài nhà');
+
+  if (data.basements! > 0) drawSump(canvas, building, manhole!.x);
 }

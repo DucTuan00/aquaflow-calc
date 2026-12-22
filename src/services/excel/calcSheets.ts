@@ -3,7 +3,7 @@ import type { CellValue as ExcelValue, Workbook, Worksheet } from 'exceljs';
 import { cellKind } from '../../components/result-panel/rowStyle';
 import type { Calculation } from '../../engine/calculations';
 import { columnName, SHEET_NAMES } from '../../engine/rows';
-import { drainCapacityFormula, minStackSize } from '../../engine/sheets/c5Drainage';
+import { drainCapacityFormula, minDrainSize } from '../../engine/sheets/c5Drainage';
 import { DEVICE_LABELS } from '../../engine/sheets/c6Storm';
 import { STORM_CAPACITY } from '../../engine/lookupTables';
 import { getAt } from '../../state/paths';
@@ -264,8 +264,9 @@ function writeDrainage(sheet: Worksheet, result: SheetResult, input: ProjectInpu
       writeRow(sheet, capacity, input);
       const size = line.cells.I;
       const group = input.drainage.groups.find((g) => g.id === line.id)!;
-      // Ống đứng còn phải đạt đường kính tối thiểu, để sửa ô I trong Excel thì kết luận đổi theo.
-      const minimum = minStackSize(group);
+      // Ống đứng và ống ngang thoát xí còn phải đạt đường kính tối thiểu, để sửa ô I trong Excel thì
+      // kết luận đổi theo.
+      const minimum = minDrainSize(group);
       const enough = minimum === null ? `L${r}>=F${r}` : `AND(L${r}>=F${r},I${r}>=${minimum})`;
       const verdict = `IF(AND(ISNUMBER(L${r}),ISNUMBER(F${r})),IF(${enough},"Đạt","Không đạt"),"${NEEDS_CHECK}")`;
       writeChoice(

@@ -1,6 +1,6 @@
 {
   "name": "aquaflow-calc",
-  "version": "1.1.0",
+  "version": "1.3.0",
   "private": true,
   "description": "Tính toán cấp thoát nước tòa nhà, vẽ sơ đồ nguyên lý và xuất Excel",
   "type": "module",

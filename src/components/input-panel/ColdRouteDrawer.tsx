@@ -1,15 +1,16 @@
 // Chỉnh một tuyến của C.4: loại tuyến, tầng phục vụ, tuyến thành phần và thiết bị.
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
-import { Button, Drawer, Flex, Form, Input, Select, Switch, Typography } from 'antd';
+import { Button, Collapse, Drawer, Flex, Form, Input, Select, Switch, Typography } from 'antd';
 import { FIXTURE_LABELS, FIXTURES } from '../../constants/defaults';
-import { ROUTE_SECTIONS } from '../../engine/sheets/c4Cold';
+import { C4_COLUMNS, ROUTE_SECTIONS } from '../../engine/sheets/c4Cold';
 import { useProject } from '../../state/ProjectContext';
 import type { RouteType } from '../../types/waterSystem';
 import { LimitedNumber } from './NumberField';
 import { FieldError, FieldInput } from './ValueEditor';
 
 export function ColdRouteDrawer({ routeId, onClose }: { routeId: string | null; onClose: () => void }) {
-  const { input, setValue, update } = useProject();
+  const { input, calculation, setValue, update } = useProject();
+  const line = calculation.sheets.c4.lines.find((item) => item.id === routeId);
   const index = input.cold.routes.findIndex((route) => route.id === routeId);
   const route = input.cold.routes[index];
   const earlier = input.cold.routes.slice(0, Math.max(index, 0));
@@ -22,14 +23,6 @@ export function ColdRouteDrawer({ routeId, onClose }: { routeId: string | null; 
           <Form.Item label="Tên tuyến">
             <Input aria-label="Tên tuyến" value={route.name} onChange={(e) => setValue(`${path}.name`, e.target.value)} />
           </Form.Item>
-          <Form.Item label="Loại tuyến">
-            <Select
-              aria-label="Loại tuyến"
-              value={route.type}
-              options={(Object.keys(ROUTE_SECTIONS) as RouteType[]).map((value) => ({ value, label: ROUTE_SECTIONS[value] }))}
-              onChange={(value) => setValue(`${path}.type`, value)}
-            />
-          </Form.Item>
           <Flex gap={12}>
             <Form.Item label="Phục vụ từ tầng" help="Âm = tầng hầm; dùng cho sơ đồ" style={{ flex: 1 }}>
               <FieldInput path={`${path}.floorFrom`} label="Phục vụ từ tầng" />
@@ -40,9 +33,6 @@ export function ColdRouteDrawer({ routeId, onClose }: { routeId: string | null; 
               <FieldError path={`${path}.floorTo`} />
             </Form.Item>
           </Flex>
-          <Form.Item label="Cộng vào dòng Tổng số thiết bị">
-            <Switch aria-label="Cộng vào dòng tổng" checked={route.includeInTotal} onChange={(value) => setValue(`${path}.includeInTotal`, value)} />
-          </Form.Item>
 
           <Typography.Title level={5}>Tuyến thành phần</Typography.Title>
           <Typography.Paragraph type="secondary">
@@ -96,12 +86,37 @@ export function ColdRouteDrawer({ routeId, onClose }: { routeId: string | null; 
           </Typography.Title>
           <div className="fixture-grid">
             {FIXTURES.map((fixture) => (
-              <Form.Item key={fixture} label={FIXTURE_LABELS[fixture]}>
+              <Form.Item key={fixture} label={FIXTURE_LABELS[fixture]} data-row={line?.cells[C4_COLUMNS[fixture]].key}>
                 <FieldInput path={`${path}.extra.${fixture}`} label={FIXTURE_LABELS[fixture]} />
                 <FieldError path={`${path}.extra.${fixture}`} />
               </Form.Item>
             ))}
           </div>
+
+          <Collapse
+            ghost
+            items={[
+              {
+                key: 'advanced',
+                label: 'Chuyên sâu',
+                children: (
+                  <>
+                    <Form.Item label="Loại tuyến">
+                      <Select
+                        aria-label="Loại tuyến"
+                        value={route.type}
+                        options={(Object.keys(ROUTE_SECTIONS) as RouteType[]).map((value) => ({ value, label: ROUTE_SECTIONS[value] }))}
+                        onChange={(value) => setValue(`${path}.type`, value)}
+                      />
+                    </Form.Item>
+                    <Form.Item label="Cộng vào dòng Tổng số thiết bị">
+                      <Switch aria-label="Cộng vào dòng tổng" checked={route.includeInTotal} onChange={(value) => setValue(`${path}.includeInTotal`, value)} />
+                    </Form.Item>
+                  </>
+                ),
+              },
+            ]}
+          />
         </Form>
       )}
     </Drawer>

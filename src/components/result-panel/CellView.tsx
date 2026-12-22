@@ -3,9 +3,11 @@ import { LinkOutlined } from '@ant-design/icons';
 import { Button, Tooltip } from 'antd';
 import { formatValue } from '../../engine/rows';
 import { useNavigation } from '../../state/navigation';
+import { useProject } from '../../state/ProjectContext';
 import type { CalcRow } from '../../types/waterSystem';
 import { FieldError, FieldInput, OverrideEditor } from '../input-panel/ValueEditor';
 import { CELL_KINDS, displayKind, sourceOf } from './rowStyle';
+import { isEdited } from './SheetFrame';
 import { StatusTag } from './StatusTag';
 
 export function SourceLink({ row }: { row: CalcRow }) {
@@ -30,16 +32,14 @@ interface CellViewProps {
   row: CalcRow;
   /** Dạng gọn dùng trong bảng rộng: nhãn và lý do nằm trong tooltip. */
   compact?: boolean;
-  readOnly?: boolean;
-  /** Hiện trạng thái Đạt/Không đạt ngay trong ô. */
-  showStatus?: boolean;
-  /** Hiện nguồn của trường liên kết ngay dưới giá trị. */
-  showSource?: boolean;
+  /** Bảng ở Hiệu chỉnh chuyên sâu: không tooltip địa chỉ ô, ghi "đã sửa" khi khác mặc định. */
+  plain?: boolean;
 }
 
-export function CellView({ row, compact, readOnly, showStatus, showSource }: CellViewProps) {
-  const kind = displayKind(row, readOnly);
-  const editable = !readOnly && row.path !== null;
+export function CellView({ row, compact, plain }: CellViewProps) {
+  const { input } = useProject();
+  const kind = displayKind(row);
+  const editable = row.path !== null;
   const display = row.value === null ? (row.reason ? '?' : '—') : formatValue(row.value, row.digits);
 
   let content;
@@ -47,7 +47,8 @@ export function CellView({ row, compact, readOnly, showStatus, showSource }: Cel
   else if (editable) content = <FieldInput path={row.path!} label={row.label} compact={compact} />;
   else content = <ReadValue row={row} />;
 
-  const title = compact ? (
+  const changed = plain && isEdited(input, row);
+  const title = compact && !plain ? (
     <>
       <div>
         {row.label}
@@ -62,9 +63,8 @@ export function CellView({ row, compact, readOnly, showStatus, showSource }: Cel
   const cell = (
     <div className={`cell cell-${kind}`} data-row={row.key} data-kind={kind}>
       {content}
-      {showStatus && row.status && row.value !== null && <StatusTag status={row.status} reason={row.reason} />}
-      {showSource && row.source && <SourceLink row={row} />}
-      {editable && !row.overridable && <FieldError path={row.path!} />}
+      {changed && <span className="changed-mark">đã sửa</span>}
+      {editable && (!row.overridable || plain) && <FieldError path={row.path!} />}
     </div>
   );
   return title ? (

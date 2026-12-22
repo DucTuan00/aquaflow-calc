@@ -112,12 +112,78 @@ describe('xuất Excel', () => {
     expect(drainage.getCell('L7').formula).not.toContain('HLOOKUP');
     expect(drainage.getCell('M7').formula).toContain('IF(AND(L7>=F7,I7>=110)');
     expect(drainage.getCell('M17').formula).toContain('IF(AND(L17>=F17,I17>=90)');
-    // Ống ngang chỉ xét sức tải.
-    expect(drainage.getCell('M43').formula).toContain('IF(L43>=F43,');
+    // Ống ngang thoát xí (hàng 43) cũng phải đạt D110.
+    expect(drainage.getCell('M43').formula).toContain('IF(AND(L43>=F43,I43>=110)');
     const database = workbook.getWorksheet('C.0 Database')!;
     expect(database.getCell('CE10').value).toContain('uPVC');
     expect(database.getCell('CK5').value).toBe(100);
     expect(database.getCell('CK10').value).toBe(110);
+  });
+
+  /** Chiều cao phần in được của khổ dọc, lề trên dưới 0,3 inch, tính bằng pt. */
+  const PRINTABLE_HEIGHT: Record<number, number> = { 9: 841.89 - 43.2, 8: 1190.55 - 43.2 };
+
+  it.each([
+    ['vừa A4', { width: 1000, height: 950 }, 9],
+    ['cao quá thì dùng A3', { width: 1000, height: 1700 }, 8],
+    ['rộng quá thì dùng A3', { width: 1250, height: 900 }, 8],
+    ['cao kịch khung A4', { width: 700, height: 1000 }, 9],
+    ['cao kịch khung A3', { width: 1000, height: 3000 }, 8],
+  ])('SoDoNguyenLy: hai sơ đồ %s', async (_, size, paperSize) => {
+    const input = createSampleProject();
+    const dataUrl = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWfM0QAAAABJRU5ErkJggg==';
+    const schematic = [{ dataUrl, width: 920, height: 844 }, { dataUrl, ...size }];
+    const workbook = await buildWorkbook(input, calculateProject(input), { schematic });
+    const sheet = workbook.getWorksheet(SCHEMATIC_SHEET)!;
+    expect(sheet.pageSetup.paperSize).toBe(paperSize);
+    const images = sheet.getImages().map((image) => image.range as unknown as { tl: { nativeRow: number }; ext: { height: number } });
+    images.forEach(({ tl, ext }, index) => {
+      const rows = (index + 1 < images.length ? images[index + 1].tl.nativeRow : sheet.rowCount) - tl.nativeRow;
+      // Đủ hàng cho ảnh kể cả khi hàng in thấp hơn 5%, và không nhiều hơn số hàng một trang chứa được.
+      expect(rows * 20).toBeGreaterThanOrEqual(ext.height * 1.05);
+      expect(rows * 15).toBeLessThanOrEqual(PRINTABLE_HEIGHT[paperSize]);
+    });
+  });
+
+  it('SoDoNguyenLy chứa hai ảnh xếp dọc, đúng tỉ lệ, ngắt trang in ở giữa', async () => {
+    const dataUrl = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    const input = createSampleProject();
+    const schematic = [{ dataUrl, width: 1000, height: 950 }, { dataUrl, width: 920, height: 844 }];
+    const workbook = await buildWorkbook(input, calculateProject(input), { now: new Date(2026, 11, 22), schematic });
+    const sheet = workbook.getWorksheet(SCHEMATIC_SHEET)!;
+    const images = sheet.getImages().map((image) => image.range as unknown as { tl: { nativeRow: number }; ext: { width: number; height: number } });
+    expect(images).toHaveLength(2);
+    images.forEach(({ ext }, index) => {
+      expect(ext.width / ext.height).toBeCloseTo(schematic[index].width / schematic[index].height, 5);
+      expect(ext.width).toBeLessThanOrEqual(700);
+      expect(ext.height).toBeLessThanOrEqual(1000);
+    });
+    const breaks = (sheet as unknown as { rowBreaks: { id: number }[] }).rowBreaks.map((item) => item.id);
+    expect(breaks).toEqual([images[1].tl.nativeRow]);
+    // Ảnh đầu kết thúc trước ngắt trang: các hàng được đặt cao đúng 15 pt (20 điểm ảnh).
+    expect(images[0].ext.height).toBeLessThanOrEqual(breaks[0] * 20);
+    for (let number = 1; number <= breaks[0]; number += 1) expect(sheet.getRow(number).height).toBe(15);
+    expect(sheet.pageSetup.fitToPage).toBe(false);
+    // Không đặt vùng in cố định: bề rộng cột theo phông của máy, vùng in cứng dễ tràn sang trang trắng.
+    expect(sheet.pageSetup.printArea).toBeUndefined();
+    expect(sheet.getColumn(1).width).toBe(2);
+  });
+
+  it('cột M của ống đứng và ống ngang thoát xí kiểm tra cả cỡ tối thiểu', async () => {
+    const { workbook, calculation } = await exported(createSampleProject());
+    const drainage = workbook.getWorksheet(SHEET_NAMES.c5)!;
+    const verdict = (id: string) => {
+      const row = calculation.sheets.c5.lines.find((line) => line.id === id && line.kind === 'total')!.row;
+      return { row, formula: drainage.getCell(`M${row}`).formula };
+    };
+    for (const [id, minimum] of [['xi-ngang', 110], ['xi-dh', 110], ['rua-dh', 90]] as const) {
+      const { row, formula } = verdict(id);
+      expect(formula, id).toContain(`I${row}>=${minimum}`);
+    }
+    for (const id of ['rua-ngang', 'giat-ngang', 'bep-ngang', 'thong-hoi']) {
+      const { row, formula } = verdict(id);
+      expect(formula, id).toContain(`IF(L${row}>=F${row},`);
+    }
   });
 
   it('mọi ô số thiết bị của tuyến ghép C.4 là công thức, kể cả khi bằng 0', async () => {

@@ -11,6 +11,7 @@ export interface LimitedNumberProps {
   placeholder?: string;
   disabled?: boolean;
   status?: 'error';
+  className?: string;
   size?: 'small' | 'middle';
   'aria-label'?: string;
 }

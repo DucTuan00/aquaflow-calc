@@ -1,20 +1,48 @@
-// C.6: diện tích thu nước (đầu vào), cường độ mưa và hệ số (hiệu chỉnh), lưu lượng và thiết bị (kết quả).
-import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
-import { App, Button, Dropdown, Space, Typography } from 'antd';
+// C.6: mỗi khu vực một dòng (diện tích, lưu lượng, thiết bị); loại và thiết bị sửa trong drawer.
+import { DeleteOutlined, EditOutlined, EllipsisOutlined, PlusOutlined } from '@ant-design/icons';
+import { App, Button, Card, Dropdown, Space } from 'antd';
 import { useState } from 'react';
 import { newStormArea } from '../../constants/defaults';
+import { formatValue } from '../../engine/rows';
+import { DEVICE_LABELS, type StormAreaRows } from '../../engine/sheets/c6Storm';
 import { useProject } from '../../state/ProjectContext';
-import type { CalcRow, SheetLine, StormAreaKind, StormDevice } from '../../types/waterSystem';
+import type { CalcRow, SheetLine, StormAreaKind } from '../../types/waterSystem';
 import { FieldTable } from '../input-panel/FieldTable';
 import { ROOF_TOTAL, STORM_KIND_LABELS, StormDrawer } from '../input-panel/StormDrawer';
 import { FieldError } from '../input-panel/ValueEditor';
 import { CellView } from '../result-panel/CellView';
 import { LineTable } from '../result-panel/LineTable';
-import { Block, RestoreButton, SheetFrame } from '../result-panel/SheetFrame';
-import { deviceName } from '../../engine/sheets/c6Storm';
+import { MissingList } from '../simple/results';
+import { SimpleField } from '../simple/SimpleField';
+import { SimpleFrame } from '../simple/SimpleFrame';
+import { advancedRows } from './simpleView';
 
-const TYPE_ORDER: StormDevice['type'][] = ['funnel', 'stack', 'horizontal'];
-const keyOf = (device: StormDevice) => `${device.type}-${device.dn}-${device.type === 'horizontal' ? device.slope : 1}`;
+/** "1 phễu thu DN150 · 1 ống đứng DN110". */
+function Devices({ area }: { area: StormAreaRows | undefined }) {
+  if (!area || area.devices.length === 0) return <span className="route-summary">Chưa chọn thiết bị</span>;
+  return (
+    <span className="route-summary">
+      {area.devices.map(({ device, count }, index) => (
+        <span key={count.key} data-row={count.key}>
+          {index > 0 && ' · '}
+          {count.value === null ? '—' : formatValue(count.value, 0)} {DEVICE_LABELS[device.type].toLowerCase()} DN{device.dn}
+          {device.type === 'horizontal' && ` dốc ${device.slope}%`}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+function Flow({ row }: { row: CalcRow }) {
+  return (
+    <div data-row={row.key}>
+      <span className="field-label">Lưu lượng</span>
+      <span className="route-value">
+        <strong>{row.value === null ? '—' : formatValue(row.value, 2)}</strong> l/s
+      </span>
+    </div>
+  );
+}
 
 export function StormPage() {
   const { input, calculation, update } = useProject();
@@ -23,15 +51,7 @@ export function StormPage() {
   const sheet = calculation.sheets.c6;
   const { areas: results, roofTotal } = calculation.parts.storm;
   const areas = input.storm.areas;
-  const dataLines = sheet.lines.filter((line) => line.kind !== 'section');
-
-  // Cột thiết bị theo loại rồi đường kính, gom từ mọi khu vực.
-  const allResults = [...results, ...(roofTotal ? [roofTotal] : [])];
-  const devices = new Map(allResults.flatMap((area) => area.devices.map((d) => [keyOf(d.device), d.device] as const)));
-  const ordered = [...devices.values()].sort(
-    (a, b) => TYPE_ORDER.indexOf(a.type) - TYPE_ORDER.indexOf(b.type) || a.dn - b.dn || a.slope - b.slope,
-  );
-  const countOf = (line: SheetLine, key: string) => allResults.find((area) => area.id === line.id)?.devices.find((d) => keyOf(d.device) === key)?.count;
+  const hidden = advancedRows(calculation, 'c6');
 
   const add = (kind: StormAreaKind) => {
     const area = newStormArea(kind);
@@ -54,46 +74,78 @@ export function StormPage() {
     });
   };
 
-  const name = (line: SheetLine) => {
-    if (line.kind === 'section') return line.title;
-    if (line.kind === 'total') return <Typography.Text strong>Tổng mái</Typography.Text>;
-    const area = areas.find((a) => a.id === line.id);
-    const source = area?.kind === 'trunk' ? areas.find((a) => a.id === area.sourceId) : null;
+  const areaRow = (line: SheetLine) => {
+    const area = areas.find((item) => item.id === line.id)!;
+    const source = area.kind === 'trunk' ? areas.find((item) => item.id === area.sourceId) : null;
+    const { C, D, ZZ, H } = line.cells;
     return (
-      <>
-        {line.title}
-        {area?.kind === 'trunk' && (
-          <Typography.Text type="secondary" className="unit-hint">
-            Gom từ {source?.name ?? '(chưa chọn)'}
-          </Typography.Text>
-        )}
-      </>
+      <div key={line.row} className="route-row storm-row">
+        <div className="route-main">
+          <strong>{area.name}</strong>
+          {area.kind === 'trunk' && <span className="route-summary">Gom từ {source?.name ?? '(chưa chọn khu vực)'}</span>}
+          <Devices area={results.find((item) => item.id === area.id)} />
+        </div>
+        <div>
+          {C && (
+            <>
+              <span className="field-label">Mặt bằng</span>
+              <SimpleField row={C} />
+            </>
+          )}
+        </div>
+        <div>
+          <span className="field-label">{ZZ ? 'Số tầng gom' : 'Tường'}</span>
+          <SimpleField row={ZZ ?? D} />
+        </div>
+        <Flow row={H} />
+        <Space.Compact className="route-actions">
+          <Button size="small" icon={<EditOutlined />} aria-label={`Sửa khu vực ${area.name}`} onClick={() => setEditing(area.id)}>
+            Sửa
+          </Button>
+          <Dropdown
+            trigger={['click']}
+            menu={{
+              items: [{ key: 'remove', icon: <DeleteOutlined />, label: 'Xóa khu vực', danger: true }],
+              onClick: () => remove(area.id, area.name),
+            }}
+          >
+            <Button size="small" icon={<EllipsisOutlined />} aria-label={`Thao tác khác với khu vực ${area.name}`} />
+          </Dropdown>
+        </Space.Compact>
+      </div>
     );
   };
 
-  const actions = {
-    width: 100,
-    render: (line: SheetLine) => {
-      if (line.kind === 'total') {
-        return <Button size="small" aria-label="Sửa thiết bị tổng mái" title="Chọn thiết bị tổng mái" icon={<EditOutlined />} onClick={() => setEditing(ROOF_TOTAL)} />;
-      }
-      return (
-        <Space.Compact>
-          <Button size="small" aria-label={`Sửa khu vực ${line.title}`} title="Sửa khu vực và thiết bị" icon={<EditOutlined />} onClick={() => setEditing(line.id)} />
-          <Button size="small" danger aria-label={`Xóa khu vực ${line.title}`} title="Xóa khu vực" icon={<DeleteOutlined />} onClick={() => remove(line.id!, line.title)} />
-        </Space.Compact>
-      );
-    },
-  };
-
-  // Cường độ mưa dùng chung cho mọi khu vực.
-  const q5 = dataLines.find((line) => line.cells.F)?.cells.F;
-  const factors = dataLines.filter((line) => line.kind === 'item' && line.cells.G).map((line): CalcRow => line.cells.G);
+  const q5 = hidden.find((row) => row.path === 'storm.q5');
+  const factorLines = sheet.lines.filter((line) => line.kind === 'item' && line.cells.G);
 
   return (
-    <SheetFrame sheet={sheet}>
-      <Block
-        title="Thông số đầu vào: diện tích thu nước"
+    <SimpleFrame
+      sheet={sheet}
+      purpose="Tính nước mưa từng khu vực và số phễu, ống thoát cần có."
+      onEdit={setEditing}
+      advanced={
+        <>
+          {q5 ? (
+            <FieldTable sections={[{ title: '', rows: [{ ...q5, label: 'Cường độ mưa q5 (dùng chung cho mọi khu vực)' }] }]} />
+          ) : (
+            <FieldError path="storm.q5" />
+          )}
+          <LineTable
+            lines={factorLines}
+            nameTitle="Khu vực"
+            nameWidth={260}
+            name={(line) => line.title}
+            emptyText="Chưa có khu vực thu nước"
+            columns={[{ title: 'Hệ số điều chỉnh k', width: 160, render: (line) => <CellView row={line.cells.G} compact plain /> }]}
+          />
+        </>
+      }
+    >
+      <MissingList sheet="c6" />
+      <Card
+        size="small"
+        title="Khu vực thu nước mưa"
         extra={
           <Dropdown
             trigger={['click']}
@@ -108,66 +160,42 @@ export function StormPage() {
           </Dropdown>
         }
       >
-        <LineTable
-          lines={sheet.lines}
-          nameTitle="Diễn giải"
-          nameWidth={260}
-          name={name}
-          actions={actions}
-          emptyText="Chưa có khu vực thu nước"
-          columns={[
-            { title: 'Diện tích mặt bằng Af (m²)', width: 140, cell: 'C' },
-            { title: 'Diện tích tường Aw (m²)', width: 140, cell: 'D' },
-            { title: 'Số tầng gom (trục gom)', width: 120, cell: 'ZZ' },
-          ]}
-        />
-      </Block>
-      <Block title="Hiệu chỉnh / giả thiết" extra={<RestoreButton rows={[...(q5 ? [q5] : []), ...factors]} title="cường độ mưa và hệ số k" />}>
-        {q5 && <FieldTable sections={[{ title: '', rows: [{ ...q5, label: 'Cường độ mưa q5 (dùng chung cho mọi khu vực)' }] }]} />}
-        {!q5 && <FieldError path="storm.q5" />}
-        <LineTable
-          lines={dataLines.filter((line) => line.kind === 'item' && line.cells.G)}
-          nameTitle="Khu vực"
-          nameWidth={260}
-          name={name}
-          emptyText="Chưa có khu vực thu nước"
-          columns={[{ title: 'Hệ số điều chỉnh k', width: 160, cell: 'G' }]}
-        />
-      </Block>
-      <Block
-        title="Kết quả: lưu lượng và số thiết bị tối thiểu"
-        extra={
-          <Button size="small" icon={<EditOutlined />} onClick={() => setEditing(ROOF_TOTAL)}>
-            Thiết bị tổng mái
-          </Button>
-        }
-      >
-        <LineTable
-          lines={sheet.lines}
-          nameTitle="Diễn giải"
-          nameWidth={220}
-          name={name}
-          emptyText="Chưa có khu vực thu nước"
-          columns={[
-            { title: 'Tổng diện tích A∑ (m²)', width: 96, cell: 'E' },
-            { title: 'q5 (l/s.ha)', width: 72, cell: 'F', view: { readOnly: true } },
-            { title: 'Hệ số k', width: 62, cell: 'G', view: { readOnly: true } },
-            { title: 'Lưu lượng Q (l/s)', width: 90, cell: 'H' },
-            ...ordered.map((device) => ({
-              title: deviceName(device),
-              width: 92,
-              render: (line: SheetLine) => {
-                const count = countOf(line, keyOf(device));
-                return count ? <CellView row={count} compact /> : <span className="empty-value">—</span>;
-              },
-            })),
-          ]}
-        />
-        <Typography.Paragraph type="secondary" className="table-note">
-          Số thiết bị = làm tròn lên của lưu lượng chia năng lực một thiết bị (C.0 Database). Chọn loại và đường kính bằng nút sửa khu vực.
-        </Typography.Paragraph>
-      </Block>
+        <div className="route-head storm-row">
+          <span>Khu vực và thiết bị</span>
+          <span>Mặt bằng</span>
+          <span>Tường / số tầng gom</span>
+          <span>Lưu lượng</span>
+          <span />
+        </div>
+        {sheet.lines.map((line) => {
+          if (line.kind === 'section') {
+            return (
+              <div key={line.row} className="list-section">
+                {line.title}
+              </div>
+            );
+          }
+          if (line.kind === 'item') return areaRow(line);
+          return (
+            <div key={line.row} className="route-row storm-row route-total">
+              <div className="route-main">
+                <strong>Tổng mái</strong>
+                <Devices area={roofTotal ?? undefined} />
+              </div>
+              <span />
+              <span />
+              <Flow row={line.cells.H} />
+              <span className="route-actions">
+                <Button size="small" icon={<EditOutlined />} aria-label="Sửa thiết bị tổng mái" onClick={() => setEditing(ROOF_TOTAL)}>
+                  Sửa
+                </Button>
+              </span>
+            </div>
+          );
+        })}
+        {areas.length === 0 && <div className="list-empty">Chưa có khu vực thu nước</div>}
+      </Card>
       <StormDrawer areaId={editing} onClose={() => setEditing(null)} />
-    </SheetFrame>
+    </SimpleFrame>
   );
 }

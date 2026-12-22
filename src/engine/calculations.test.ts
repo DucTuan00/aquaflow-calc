@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createEmptyProject, createSampleProject } from '../constants/defaults';
 import type { CalcRow, DrainFixture, ProjectInput, ProjectResult, SheetId } from '../types/waterSystem';
 import { calculateProject } from './calculations';
-import { MIN_STACK_SIZE } from './lookupTables';
+import { MIN_DRAIN_SIZE } from './lookupTables';
 import { interpolateBeta } from './sheets/c1Water';
 import { choosePipe } from './sheets/c4Cold';
 import { METER_OPTIONS } from './lookupTables';
@@ -299,7 +299,7 @@ describe('thoát nước: điều kiện sức tải', () => {
   });
 
   it('ống đứng tự chọn không nhỏ hơn D110 (xí, tiểu) hoặc D90 (nước xám)', () => {
-    expect(MIN_STACK_SIZE).toEqual({ blackWater: 110, greyWater: 90 });
+    expect(MIN_DRAIN_SIZE).toEqual({ blackWaterStack: 110, greyWaterStack: 90, toiletHorizontal: 110 });
     for (const [id, fixture, wanted] of [
       ['xi-dh', 'toilet', 110], ['xi-dh', 'urinal', 110], ['xi-gom', 'toilet', 110],
       ['rua-dh', 'lavabo', 90], ['giat-dh', 'washer', 90], ['bep-dh', 'sink', 90], ['bep-gom', 'sink', 90],
@@ -308,8 +308,20 @@ describe('thoát nước: điều kiện sức tải', () => {
       expect(row, `${id} ${fixture}`).toMatchObject({ value: wanted, status: 'pass', reason: null });
       expect(row.formula).toContain(`không nhỏ hơn D${wanted}`);
     }
-    // Ống ngang và thông hơi không có mức tối thiểu: 1 xí = 3,5 đương lượng.
-    expect(size(single('xi-ngang', 'toilet', 1), 'xi-ngang').value).toBe(63);
+  });
+
+  it('ống ngang thoát xí không nhỏ hơn D110, ống ngang khác và thông hơi không giới hạn', () => {
+    // 1 xí = 3,5 đương lượng: đủ tải từ D63 nhưng phải lên D110.
+    const toilet = size(single('xi-ngang', 'toilet', 1), 'xi-ngang');
+    expect(toilet).toMatchObject({ value: 110, status: 'pass', reason: null });
+    expect(toilet.formula).toContain('không nhỏ hơn D110');
+    for (const [id, fixture] of [
+      ['xi-ngang', 'urinal'], ['rua-ngang', 'lavabo'], ['giat-ngang', 'washer'], ['bep-ngang', 'sink'],
+    ] as const) {
+      const row = size(single(id, fixture, 1), id);
+      expect(Number(row.value), `${id} ${fixture}`).toBeLessThan(90);
+      expect(row.formula, `${id} ${fixture}`).not.toContain('không nhỏ hơn');
+    }
     expect(size(single('thong-hoi', 'toilet', 1), 'thong-hoi').value).toBe(50);
   });
 
@@ -319,7 +331,9 @@ describe('thoát nước: điều kiện sức tải', () => {
     expect(toilet.reason).toContain('tối thiểu D110');
     expect(size(single('bep-dh', 'sink', 1, 75), 'bep-dh').reason).toContain('tối thiểu D90');
     expect(size(single('bep-dh', 'sink', 1, 90), 'bep-dh')).toMatchObject({ status: 'pass', reason: null });
-    expect(size(single('xi-ngang', 'toilet', 1, 90), 'xi-ngang').status).toBe('pass');
+    const branch = size(single('xi-ngang', 'toilet', 1, 90), 'xi-ngang');
+    expect(branch).toMatchObject({ value: 90, status: 'fail' });
+    expect(branch.reason).toContain('tối thiểu D110 của ống ngang thoát xí');
   });
 
   it('vượt bảng 7-5 hoặc không có tải', () => {

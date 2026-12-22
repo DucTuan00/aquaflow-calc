@@ -1,7 +1,6 @@
 // Vẽ danh sách hình thành SVG. Style đặt bằng thuộc tính để ảnh xuất ra giống màn hình.
 import { forwardRef } from 'react';
 import { COLORS, FONT_FAMILY, type Drawing, type Shape } from './canvas';
-import { TITLE } from './parts/frame';
 
 function ShapeView({ shape }: { shape: Shape }) {
   switch (shape.kind) {
@@ -43,7 +42,7 @@ export const SchematicSvg = forwardRef<SVGSVGElement, { drawing: Drawing }>(func
       viewBox={`0 0 ${width} ${height}`}
       fontFamily={FONT_FAMILY}
       role="img"
-      aria-label={TITLE}
+      aria-label={drawing.title}
     >
       <rect x={0} y={0} width={width} height={height} fill={COLORS.white} />
       {shapes.map((shape, index) => (

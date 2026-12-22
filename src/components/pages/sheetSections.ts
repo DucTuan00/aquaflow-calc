@@ -1,6 +1,4 @@
 // Nhóm các ô của những bảng tính bố cục cố định (C.2, C.3, C.7, C.8) theo đúng thứ tự trình bày.
-import type { CalcRow, SheetResult } from '../../types/waterSystem';
-
 export type FixedSheetId = 'c2' | 'c3' | 'c7' | 'c8';
 
 export const SHEET_SECTIONS: Record<FixedSheetId, [string, string[]][]> = {
@@ -27,29 +25,3 @@ export const SHEET_SECTIONS: Record<FixedSheetId, [string, string[]][]> = {
   c7: [['', ['D5', 'G6', 'D6', 'D7', 'D9', 'D8']]],
   c8: [['', ['G6', 'D6', 'D7', 'D8', 'D9', 'D5', 'D11', 'D10']]],
 };
-
-export type BlockKind = 'input' | 'adjust' | 'result';
-
-export const BLOCK_TITLES: Record<BlockKind, string> = {
-  input: 'Thông số đầu vào',
-  adjust: 'Hiệu chỉnh / giả thiết',
-  result: 'Kết quả',
-};
-
-/** Khối hiển thị của một ô: đầu vào và liên kết; mặc định sửa được; còn lại là kết quả. */
-export function blockOf(row: CalcRow): BlockKind {
-  if (row.overridable) return 'result';
-  if (row.role === 'linked' || (row.path && row.role === 'input')) return 'input';
-  return row.path ? 'adjust' : 'result';
-}
-
-export function sectionsFor(sheet: SheetResult, block: BlockKind) {
-  const byCell = new Map(sheet.rows.map((row) => [row.cell, row]));
-  return SHEET_SECTIONS[sheet.id as FixedSheetId].map(([title, cells]) => ({
-    title,
-    rows: cells.flatMap((cell) => {
-      const row = byCell.get(cell);
-      return row && blockOf(row) === block ? [row] : [];
-    }),
-  }));
-}

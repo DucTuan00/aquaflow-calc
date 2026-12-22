@@ -1,119 +1,171 @@
-// C.0 Tổng quan: thông tin công trình, chỉ tiêu chính, trạng thái hạng mục và cảnh báo.
-import { RightOutlined } from '@ant-design/icons';
-import { Button, Card, Col, Flex, Form, Input, List, Row, Statistic, Tag, Typography } from 'antd';
-import { formatValue, sheetCode } from '../../engine/rows';
-import { summarize } from '../../engine/summary';
+// C.0 Tổng quan: thông tin công trình, chỉ tiêu chính theo Cấp / Thoát và cảnh báo.
+import { ArrowRightOutlined } from '@ant-design/icons';
+import { Button, Card, Flex, Input, List, Tag, Typography } from 'antd';
+import type { Calculation } from '../../engine/calculations';
+import { formatValue } from '../../engine/rows';
+import { type Kpi, summarize } from '../../engine/summary';
 import { useNavigation } from '../../state/navigation';
 import { useProject } from '../../state/ProjectContext';
-import type { SheetResult } from '../../types/waterSystem';
+import type { SheetId } from '../../types/waterSystem';
 import { FieldError, FieldInput } from '../input-panel/ValueEditor';
-import { RestoreButton } from '../result-panel/SheetFrame';
-import { StatusTag } from '../result-panel/StatusTag';
+import { pageTitle } from '../layout/pageTitles';
+import { changedDefaults, editedPaths, RestoreButton } from '../result-panel/SheetFrame';
 import { collectWarnings, type Warning } from '../result-panel/warnings';
+import { missingItems } from '../simple/missing';
+import { advancedRows } from './simpleView';
 
 const INFO_FIELDS = [
-  ['info.floors', 'Số tầng nổi'],
-  ['info.basements', 'Số tầng hầm'],
-  ['info.floorHeight', 'Chiều cao tầng điển hình (m)'],
+  ['floors', 'Số tầng nổi', 'tầng'],
+  ['basements', 'Số tầng hầm', 'tầng'],
+  ['floorHeight', 'Chiều cao tầng', 'm'],
 ] as const;
+
+const GROUPS: [title: string, sheets: SheetId[]][] = [
+  ['Cấp nước', ['c1', 'c2', 'c3', 'c4']],
+  ['Thoát nước', ['c5', 'c6', 'c7', 'c8']],
+];
 
 const WARNING_TAG: Record<Warning['level'], { color: string; text: string }> = {
   error: { color: 'error', text: 'Lỗi nhập liệu' },
   fail: { color: 'error', text: 'Không đạt' },
-  check: { color: 'warning', text: 'Cần kiểm tra dữ liệu' },
+  check: { color: 'warning', text: 'Cần kiểm tra' },
 };
+
+/** Bỏ địa chỉ ô: chỉ còn tên mục. */
+const noAddress = (text: string) => text.replace(/ · [A-Z]+\d+/g, '');
+
+/**
+ * Cảnh báo cho người mới đọc: lỗi nhập liệu và ô không đạt giữ nguyên; dữ liệu còn thiếu gom thành
+ * một dòng mỗi mục thay vì liệt kê từng ô tính.
+ */
+function overviewWarnings(calculation: Calculation): Warning[] {
+  const rows = new Map(Object.values(calculation.sheets).flatMap((sheet) => sheet.rows.map((row) => [row.key, row])));
+  const problems = collectWarnings(calculation)
+    // Ô đã có giá trị mà vẫn cần kiểm tra (nhập tay, chưa đối chiếu được) thì giữ lại.
+    .filter((warning) => warning.level !== 'check' || rows.get(warning.target!)?.value != null)
+    .map((warning) => ({
+      ...warning,
+      text: noAddress(warning.text),
+      detail: warning.detail?.startsWith('Phép tính:') ? undefined : warning.detail && noAddress(warning.detail),
+    }));
+
+  const sheets = Object.keys(calculation.sheets) as SheetId[];
+  const missing = sheets.flatMap((sheet): Warning[] => {
+    const items = missingItems(calculation, sheet);
+    const empty = items.filter((item) => item.empty);
+    if (empty.length > 0) {
+      const text = `${pageTitle(sheet)}: còn ${empty.length} ô cần nhập`;
+      return [{ key: `missing-${sheet}`, level: 'check', page: sheet, target: empty[0].target?.key, text }];
+    }
+    // Nguyên nhân khác của chính mục này; lỗi nhập liệu đã liệt kê ở trên.
+    return items
+      .filter((item) => (!item.target || item.target.page === sheet) && !calculation.issues.some((issue) => item.text.startsWith(issue.field)))
+      .map((item) => ({ key: `${sheet}-${item.text}`, level: 'check', page: sheet, target: item.target?.key, text: `${pageTitle(sheet)}: ${item.text}` }));
+  });
+  return [...problems, ...missing];
+}
+
+function KpiTile({ kpi }: { kpi: Kpi }) {
+  const { navigate } = useNavigation();
+  return (
+    <button type="button" className="kpi" onClick={() => navigate(kpi.sheet, kpi.cells[0]?.key)}>
+      <span className="kpi-label">{kpi.label}</span>
+      {kpi.value === null ? (
+        <span className="kpi-empty">—</span>
+      ) : (
+        <span>
+          <span className={typeof kpi.value === 'string' ? 'kpi-value kpi-text' : 'kpi-value'}>{formatValue(kpi.value, kpi.digits)}</span>{' '}
+          {kpi.unit}
+        </span>
+      )}
+    </button>
+  );
+}
 
 export function OverviewPage() {
   const { input, calculation, setValue } = useProject();
   const { navigate } = useNavigation();
-  const sheets = Object.values(calculation.sheets);
-  const warnings = collectWarnings(calculation);
-  const allRows = sheets.flatMap((sheet) => sheet.rows);
+  const warnings = overviewWarnings(calculation);
+  const kpis = summarize(calculation);
+  // Mọi giá trị đã sửa: trường mặc định, tự tính và mọi ô ở Hiệu chỉnh chuyên sâu của từng mục.
+  const restorable = [
+    ...new Set(
+      Object.values(calculation.sheets).flatMap((sheet) => [
+        ...changedDefaults(input, sheet.rows),
+        ...editedPaths(input, advancedRows(calculation, sheet.id)),
+      ]),
+    ),
+  ];
 
   return (
-    <Flex vertical gap={12}>
-      <Flex justify="space-between" align="center" wrap gap={8}>
-        <Typography.Title level={4} style={{ margin: 0 }}>
-          C.0 Tổng quan
-        </Typography.Title>
-        <RestoreButton rows={allRows} title="toàn dự án" label="Khôi phục mặc định toàn dự án" />
-      </Flex>
+    <Flex vertical gap={16} className="simple-page">
+      <div>
+        <Flex align="center" gap={8}>
+          <span className="page-code">C.0</span>
+          <Typography.Title level={3} className="page-title">
+            Tổng quan
+          </Typography.Title>
+        </Flex>
+        <Typography.Text type="secondary">Thông tin công trình và các kết quả chính.</Typography.Text>
+      </div>
 
       <Card size="small" title="Thông tin công trình">
-        <Form layout="vertical" component="div">
-          <Row gutter={12}>
-            <Col xs={24} lg={12}>
-              <Form.Item label="Tên dự án">
-                <Input aria-label="Tên dự án" value={input.info.projectName} placeholder="Nhập tên dự án" onChange={(e) => setValue('info.projectName', e.target.value)} />
-              </Form.Item>
-            </Col>
-            {INFO_FIELDS.map(([path, label]) => (
-              <Col key={path} xs={8} lg={4}>
-                <Form.Item label={label} help="Dùng cho sơ đồ">
-                  <FieldInput path={path} label={label} />
-                  <FieldError path={path} />
-                </Form.Item>
-              </Col>
-            ))}
-          </Row>
-        </Form>
-      </Card>
-
-      <Card size="small" title="Chỉ tiêu chính">
-        <Row gutter={[12, 12]}>
-          {summarize(calculation).map((kpi) => (
-            <Col key={kpi.label} xs={12} md={8} xl={6}>
-              <button type="button" className="kpi" onClick={() => navigate(kpi.sheet, kpi.cells[0]?.key)}>
-                <Statistic
-                  title={`${kpi.label} (${sheetCode(kpi.sheet)})`}
-                  valueRender={() => (kpi.value === null ? <StatusTag status="check" /> : <span className="kpi-value">{formatValue(kpi.value, kpi.digits)}</span>)}
-                  value={0}
-                  suffix={kpi.value === null ? undefined : kpi.unit}
-                />
-              </button>
-            </Col>
+        <div className="field-row">
+          <div className="field field-wide">
+            <div className="field-label">Tên dự án</div>
+            <Input aria-label="Tên dự án" value={input.info.projectName} placeholder="Nhập tên dự án" onChange={(e) => setValue('info.projectName', e.target.value)} />
+          </div>
+          {INFO_FIELDS.map(([key, label, unit]) => (
+            <div key={key} className="field" data-row={`path:info.${key}`}>
+              <div className="field-label">{label}</div>
+              <FieldInput path={`info.${key}`} label={label} unit={unit} missing />
+              {input.info[key] !== null && <FieldError path={`info.${key}`} />}
+            </div>
           ))}
-        </Row>
+        </div>
+        <Typography.Text type="secondary" className="card-note">
+          Số tầng và chiều cao tầng dùng để vẽ sơ đồ.
+        </Typography.Text>
       </Card>
 
-      <Row gutter={[12, 12]}>
-        <Col xs={24} xl={9}>
-          <Card size="small" title="Danh mục hạng mục">
-            <List<SheetResult>
-              size="small"
-              dataSource={sheets}
-              renderItem={(sheet) => (
-                <List.Item className="nav-item" onClick={() => navigate(sheet.id)} extra={<StatusTag status={sheet.status} />}>
-                  <Button type="link" size="small" icon={<RightOutlined />} iconPosition="end" className="nav-link">
-                    {sheetCode(sheet.id)} {sheet.title}
-                  </Button>
-                </List.Item>
-              )}
-            />
-          </Card>
-        </Col>
-        <Col xs={24} xl={15}>
-          <Card size="small" title={`Cảnh báo (${warnings.length})`}>
-            <List<Warning>
-              size="small"
-              className="warning-list"
-              dataSource={warnings}
-              locale={{ emptyText: 'Không có cảnh báo' }}
-              renderItem={(warning) => (
-                <List.Item key={warning.key} className="nav-item">
-                  <button type="button" className="warning" onClick={() => navigate(warning.page, warning.target)}>
-                    <Tag color={WARNING_TAG[warning.level].color}>{WARNING_TAG[warning.level].text}</Tag>
-                    <span>
-                      {warning.text}
-                      {warning.detail && <Typography.Text type="secondary"> · {warning.detail}</Typography.Text>}
-                    </span>
-                  </button>
-                </List.Item>
-              )}
-            />
-          </Card>
-        </Col>
-      </Row>
+      {GROUPS.map(([title, sheets]) => (
+        <Card key={title} size="small" title={title}>
+          <div className="kpi-grid">
+            {kpis
+              .filter((kpi) => sheets.includes(kpi.sheet))
+              .map((kpi) => (
+                <KpiTile key={kpi.label} kpi={kpi} />
+              ))}
+          </div>
+        </Card>
+      ))}
+
+      <Card size="small" title={`Cảnh báo (${warnings.length})`}>
+        <List<Warning>
+          size="small"
+          className="warning-list"
+          dataSource={warnings}
+          locale={{ emptyText: 'Không có cảnh báo' }}
+          renderItem={(warning) => (
+            <List.Item key={warning.key} className="nav-item">
+              <button type="button" className="warning" onClick={() => navigate(warning.page, warning.target)}>
+                <Tag color={WARNING_TAG[warning.level].color}>{WARNING_TAG[warning.level].text}</Tag>
+                <span>
+                  {warning.text}
+                  {warning.detail && <Typography.Text type="secondary"> · {warning.detail}</Typography.Text>}
+                </span>
+              </button>
+            </List.Item>
+          )}
+        />
+      </Card>
+
+      <Flex justify="space-between" align="center" wrap gap={8}>
+        <RestoreButton paths={restorable} title="toàn dự án" label="Khôi phục mặc định toàn dự án" />
+        <Button type="primary" ghost icon={<ArrowRightOutlined />} iconPosition="end" onClick={() => navigate('c1')}>
+          Tiếp theo: {pageTitle('c1')}
+        </Button>
+      </Flex>
     </Flex>
   );
 }

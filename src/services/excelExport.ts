@@ -1,5 +1,6 @@
 // Xuất toàn bộ dự án ra .xlsx. Dữ liệu lấy đúng từ kết quả đang hiển thị (cùng một Calculation).
 import type { Workbook } from 'exceljs';
+import { FONT } from '../components/schematic/canvas';
 import { APP_NAME } from '../constants/app';
 import type { Calculation } from '../engine/calculations';
 import type { ProjectInput } from '../types/waterSystem';
@@ -18,19 +19,55 @@ export interface SchematicImage {
 
 export interface ExportOptions {
   now?: Date;
-  schematic?: SchematicImage;
+  /** Sơ đồ cấp nước rồi sơ đồ thoát nước. */
+  schematic?: SchematicImage[];
 }
 
-function writeSchematicSheet(workbook: Workbook, image: SchematicImage | undefined) {
+/** Khổ giấy dọc lề hẹp và khung ảnh vừa một trang, tính bằng điểm ảnh ở 96 dpi. */
+const A4 = { paperSize: 9, width: 700, height: 1000 };
+const A3 = { paperSize: 8, width: 1020, height: 1430 };
+/** Thu nhỏ hơn mức này thì chữ in dưới khoảng 6 pt (1 điểm ảnh = 0,75 pt). */
+const MIN_PRINT_SCALE = 6 / (FONT.small * 0.75);
+/** Chiều cao hàng 15 pt. */
+const ROW_PIXELS = 20;
+/** Khi in, Excel dựng hàng thấp hơn ảnh 4–5%, nên dành thêm hàng để đáy ảnh cao không lấn sang trang sau. */
+const ROW_SLACK = 1.06;
+/** Đủ số cột hẹp để phủ hết bề ngang ảnh. */
+const NARROW_COLUMNS = 60;
+
+/** Hai sơ đồ xếp dọc, mỗi sơ đồ một trang in. */
+function writeSchematicSheet(workbook: Workbook, images: SchematicImage[] | undefined) {
   const sheet = workbook.addWorksheet(SCHEMATIC_SHEET);
-  sheet.pageSetup = { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 1 };
-  if (!image) {
+  const scaleOn = (page: typeof A4, image: SchematicImage) => Math.min(page.width / image.width, page.height / image.height, 1);
+  // Cả sheet dùng một khổ: có bản vẽ nào in trên A4 quá nhỏ thì chuyển sang A3.
+  const page = images?.some((image) => scaleOn(A4, image) < MIN_PRINT_SCALE) ? A3 : A4;
+  sheet.pageSetup = {
+    paperSize: page.paperSize,
+    orientation: 'portrait',
+    // Không dùng "vừa trang": Excel sẽ bỏ qua ngắt trang thủ công.
+    fitToPage: false,
+    scale: 100,
+    horizontalCentered: true,
+    margins: { left: 0.3, right: 0.3, top: 0.3, bottom: 0.3, header: 0.1, footer: 0.1 },
+  };
+  if (!images?.length) {
     sheet.getCell('A1').value = 'Chưa dựng được sơ đồ nguyên lý: kiểm tra số tầng nổi, số tầng hầm ở mục C.0 Tổng quan rồi xuất lại.';
     return;
   }
-  const width = Math.min(image.width, 1100);
-  const id = workbook.addImage({ base64: image.dataUrl, extension: 'png' });
-  sheet.addImage(id, { tl: { col: 0, row: 0 }, ext: { width, height: (image.height * width) / image.width } });
+  let row = 0;
+  images.forEach((image, index) => {
+    // Ngắt trang sau hàng cuối của ảnh trước.
+    if (index > 0) sheet.getRow(row).addPageBreak();
+    const scale = scaleOn(page, image);
+    const height = image.height * scale;
+    const id = workbook.addImage({ base64: image.dataUrl, extension: 'png' });
+    sheet.addImage(id, { tl: { col: 0, row }, ext: { width: image.width * scale, height } });
+    row += Math.ceil((height * ROW_SLACK) / ROW_PIXELS);
+  });
+  // Ghi rõ chiều cao hàng: nếu để mặc định Excel tự lấy hàng thấp hơn (14,25 pt) và hai ảnh đè nhau.
+  for (let number = 1; number <= row; number += 1) sheet.getRow(number).height = (ROW_PIXELS * 3) / 4;
+  // Cột hẹp để vùng in (Excel tự lấy theo ảnh) chỉ nhỉnh hơn ảnh và vừa bề ngang trang dù máy dùng phông nào.
+  for (let number = 1; number <= NARROW_COLUMNS; number += 1) sheet.getColumn(number).width = 2;
 }
 
 export async function buildWorkbook(input: ProjectInput, calculation: Calculation, options: ExportOptions = {}) {

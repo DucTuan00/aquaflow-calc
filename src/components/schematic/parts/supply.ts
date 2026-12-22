@@ -1,67 +1,111 @@
-// Cấp nước: đồng hồ, bể ngầm, bơm chuyển, bể mái, bơm tăng áp và bình tích áp.
+// Cấp nước: đồng hồ, bể ngầm, bơm chuyển, bể mái hoặc bể trung gian, bơm tăng áp và bình tích áp.
 import type { SchematicData } from '../../../types/waterSystem';
-import { COLORS, type Canvas } from '../canvas';
-import { MISSING, show, type Building } from './shared';
+import { COLORS, FONT, type Canvas } from '../canvas';
+import { MISSING, show, type Building, type Level } from './shared';
 
-export const SUPPLY = {
-  /** Trục ống đẩy của bơm chuyển. */
-  riserX: 150,
-  gravityY: 120,
+/**
+ * Khu đặt bể: trên sàn mái, và trong tầng kỹ thuật của nhà chia hai đoạn. Cao độ tính từ mép
+ * trên của khu, khu cao đúng bằng `height`.
+ */
+export const PLANT = {
+  height: 240,
+  tankTop: 28,
+  /** Đáy bể: các ống từ bể bắt đầu từ đây. */
+  tankBottom: 96,
+  gravityY: 118,
   boostedY: 150,
-  gravityStartX: 340,
-  boosterX: 230,
+  gravityStartX: 380,
+  boosterX: 250,
 };
 
-/** Phần trên mái: bể mái, bơm tăng áp, bình tích áp. */
-export function drawRoofPlant(canvas: Canvas, data: SchematicData) {
-  const { roofTank, booster } = data;
-  canvas.rect(180, 30, 200, 70, COLORS.water, COLORS.wall);
-  canvas.text(280, 56, 'Bể nước mái', { size: 12, bold: true, anchor: 'middle' });
-  const volume = roofTank.count === null || roofTank.volume === null ? MISSING : `${show(roofTank.count, 0)} két × ${show(roofTank.volume)} m³`;
-  canvas.text(280, 76, volume, { anchor: 'middle' });
+/** Trục ống đẩy của bơm chuyển từ bể ngầm. */
+const TRANSFER_X = 156;
+/** Ống đẩy của bơm chuyển thứ hai, từ bể trung gian lên mái. */
+const SECOND_X = 180;
+/** Cao độ ống vào bể, tính từ mép trên khu đặt bể. */
+const ROOF_INLET = 62;
+const TECH_SUCTION = 44;
+const TECH_INLET = 78;
 
-  const x = SUPPLY.boosterX;
-  const y = SUPPLY.boostedY;
-  canvas.pipe([[x, 100], [x, y - 10]], COLORS.supply);
-  canvas.pump(x, y, COLORS.supply);
-  // Bình tích áp nối vào ống đẩy bằng một nhánh ngắn.
-  canvas.pipe([[300, y], [300, y + 8]], COLORS.supply, 2);
-  canvas.circle(300, y + 17, 9, COLORS.supply, COLORS.water);
+const NOT_CALCULATED = 'chưa tính';
 
-  canvas.text(165, 188, `Bơm tăng áp: ${show(booster.count, 0)} bơm`, { bold: true });
-  canvas.text(165, 202, `Q = ${show(booster.flow)} m³/h · H = ${show(booster.head)} m`);
-  canvas.text(165, 216, `Bình tích áp: ${booster.vessel === null ? MISSING : `${show(booster.vessel, 0)} lít`}`);
+function drawTank(canvas: Canvas, top: number, title: string, detail: string) {
+  canvas.rect(200, top + PLANT.tankTop, 210, PLANT.tankBottom - PLANT.tankTop, COLORS.water, COLORS.wall);
+  canvas.text(305, top + 56, title, { size: FONT.box, bold: true, anchor: 'middle' });
+  canvas.text(305, top + 78, detail, { anchor: 'middle' });
 }
 
-/** Phần ngầm: nước đô thị qua đồng hồ vào bể thô, bơm chuyển hút từ bể tinh đẩy lên bể mái. */
-export function drawUndergroundPlant(canvas: Canvas, data: SchematicData, building: Building) {
+function drawBooster(canvas: Canvas, top: number, labelX: number, lines: string[]) {
+  const x = PLANT.boosterX;
+  const y = top + PLANT.boostedY;
+  canvas.pipe([[x, top + PLANT.tankBottom], [x, y - 10]], COLORS.supply);
+  canvas.pump(x, y, COLORS.supply);
+  // Bình tích áp nối vào ống đẩy bằng một nhánh ngắn.
+  canvas.pipe([[320, y], [320, y + 8]], COLORS.supply, 2);
+  canvas.circle(320, y + 17, 9, COLORS.supply, COLORS.water);
+  lines.forEach((line, i) => canvas.text(labelX, top + 192 + i * 17, line, { bold: i === 0 }));
+}
+
+/** Bể mái và, nếu có zone tăng áp, cụm bơm tăng áp trên mái. */
+export function drawRoofPlant(canvas: Canvas, data: SchematicData, boosted: boolean, tall: boolean) {
+  const { roofTank, booster } = data;
+  const volume = roofTank.count === null || roofTank.volume === null ? MISSING : `${show(roofTank.count, 0)} két × ${show(roofTank.volume)} m³`;
+  drawTank(canvas, 0, 'Bể nước mái', volume);
+  if (!boosted) return;
+  // Nhà chia hai đoạn có thêm ống đẩy thứ hai đi qua đây nên chữ lùi sang phải.
+  drawBooster(canvas, 0, tall ? SECOND_X + 10 : 170, [
+    `Bơm tăng áp: ${show(booster.count, 0)} bơm`,
+    `Q = ${show(booster.flow)} m³/h · H = ${show(booster.head)} m`,
+    `Bình tích áp: ${booster.vessel === null ? MISSING : `${show(booster.vessel, 0)} lít`}`,
+  ]);
+}
+
+/** Bể trung gian và cụm tăng áp của đoạn dưới; C.3 chưa tính riêng các thiết bị này. */
+export function drawTechPlant(canvas: Canvas, level: Level) {
+  drawTank(canvas, level.top, 'Bể nước trung gian', NOT_CALCULATED);
+  drawBooster(canvas, level.top, 170, [`Bơm tăng áp: ${NOT_CALCULATED}`, `Bình tích áp: ${NOT_CALCULATED}`]);
+}
+
+/** Phần ngầm: nước đô thị qua đồng hồ vào bể thô, bơm chuyển hút từ bể tinh đẩy lên bể phía trên. */
+export function drawUndergroundPlant(canvas: Canvas, data: SchematicData, building: Building, tech: Level | null) {
   const base = building.baseY;
   const { transfer } = data;
 
-  const tankTop = base + 70;
-  canvas.rect(130, tankTop, 250, 64, COLORS.water, COLORS.wall);
-  canvas.line([[255, tankTop], [255, tankTop + 64]], COLORS.wall, 1.5);
-  canvas.text(192, tankTop + 28, 'Bể ngầm (thô)', { bold: true, anchor: 'middle' });
-  canvas.text(192, tankTop + 46, data.rawTank === null ? MISSING : `${show(data.rawTank)} m³`, { anchor: 'middle' });
-  canvas.text(318, tankTop + 28, 'Bể ngầm (tinh)', { bold: true, anchor: 'middle' });
-  canvas.text(318, tankTop + 46, data.cleanTank === null ? MISSING : `${show(data.cleanTank)} m³`, { anchor: 'middle' });
+  const tankTop = base + 68;
+  canvas.rect(150, tankTop, 260, 64, COLORS.water, COLORS.wall);
+  canvas.line([[280, tankTop], [280, tankTop + 64]], COLORS.wall, 1.5);
+  canvas.text(215, tankTop + 28, 'Bể ngầm (thô)', { bold: true, anchor: 'middle' });
+  canvas.text(215, tankTop + 48, data.rawTank === null ? MISSING : `${show(data.rawTank)} m³`, { anchor: 'middle' });
+  canvas.text(345, tankTop + 28, 'Bể ngầm (tinh)', { bold: true, anchor: 'middle' });
+  canvas.text(345, tankTop + 48, data.cleanTank === null ? MISSING : `${show(data.cleanTank)} m³`, { anchor: 'middle' });
 
-  const inletY = tankTop + 30;
-  canvas.pipe([[16, inletY], [130, inletY]], COLORS.supply);
-  canvas.circle(72, inletY, 9, COLORS.ink);
+  const inletY = tankTop + 26;
+  canvas.pipe([[16, inletY], [150, inletY]], COLORS.supply);
+  canvas.circle(100, inletY, 9, COLORS.ink);
   // Kim đồng hồ.
-  canvas.line([[67, inletY + 5], [77, inletY - 5]], COLORS.ink, 1.8);
-  canvas.text(16, inletY - 16, 'Nước đô thị');
-  canvas.text(16, inletY + 24, `ĐH DN${data.meterDN === null ? ` ${MISSING}` : show(data.meterDN, 0)}`);
-  canvas.text(16, inletY + 38, `Ống D${data.inletDiameter === null ? ` ${MISSING}` : show(data.inletDiameter)}`);
+  canvas.line([[95, inletY + 5], [105, inletY - 5]], COLORS.ink, 1.8);
+  canvas.text(16, inletY - 14, 'Nước đô thị', { size: FONT.small });
+  canvas.text(16, inletY + 24, `ĐH DN${data.meterDN === null ? ` ${MISSING}` : show(data.meterDN, 0)}`, { size: FONT.small });
+  canvas.text(16, inletY + 42, `Ống D${data.inletDiameter === null ? ` ${MISSING}` : show(data.inletDiameter)}`, { size: FONT.small });
 
   const pumpY = base + 36;
-  const x = SUPPLY.riserX;
-  canvas.pipe([[300, tankTop], [300, pumpY], [x + 10, pumpY]], COLORS.discharge);
+  const x = TRANSFER_X;
+  const inlet = tech ? tech.top + TECH_INLET : ROOF_INLET;
+  canvas.pipe([[320, tankTop], [320, pumpY], [x + 10, pumpY]], COLORS.discharge);
   canvas.pump(x, pumpY, COLORS.discharge);
-  canvas.pipe([[x, pumpY - 10], [x, 64], [180, 64]], COLORS.discharge, 3.5);
-  canvas.text(x + 6, 124, `DN${transfer.nominal === null ? ` ${MISSING}` : show(transfer.nominal, 0)}`, { color: COLORS.discharge, size: 10 });
+  canvas.pipe([[x, pumpY - 10], [x, inlet], [200, inlet]], COLORS.discharge, 3.5);
+  const dn = `DN${transfer.nominal === null ? ` ${MISSING}` : show(transfer.nominal, 0)}`;
+  canvas.text(x + 6, tech ? tech.bottom + 16 : 124, dn, { color: COLORS.discharge, size: FONT.small });
 
-  canvas.text(400, base + 30, `Bơm chuyển: ${show(transfer.running, 0)} LV + ${show(transfer.standby, 0)} DP`, { bold: true });
-  canvas.text(400, base + 46, `Q = ${show(transfer.flow)} m³/h · H = ${show(transfer.head)} m`);
+  // Ghi ngay trên ống ngang của bơm chuyển, giữa sàn tầng hầm cuối và ống.
+  canvas.text(x + 18, base + 15, `Bơm chuyển: ${show(transfer.running, 0)} LV + ${show(transfer.standby, 0)} DP`, { bold: true });
+  canvas.text(x + 18, base + 30, `Q = ${show(transfer.flow)} m³/h · H = ${show(transfer.head)} m`);
+
+  if (tech) {
+    // Cụm bơm chuyển thứ hai: hút từ bể trung gian đẩy tiếp lên bể mái.
+    const suction = tech.top + TECH_SUCTION;
+    canvas.pipe([[200, suction], [SECOND_X, suction], [SECOND_X, ROOF_INLET], [200, ROOF_INLET]], COLORS.discharge, 3.5);
+    canvas.pump(SECOND_X, tech.top + 13, COLORS.discharge);
+    canvas.text(SECOND_X + 16, tech.top + 18, `Bơm chuyển lên mái: ${NOT_CALCULATED}`, { bold: true });
+  }
 }

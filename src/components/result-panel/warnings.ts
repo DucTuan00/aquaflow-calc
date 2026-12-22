@@ -30,7 +30,9 @@ export function issueLocation(result: ProjectResult, issue: ValidationIssue): { 
     const row = sheet.rows.find((item) => item.path === issue.path);
     if (row) return { page: sheet.id, target: row.key };
   }
-  return { page: PREFIX_PAGES[issue.path.split('.')[0]] ?? 'c0' };
+  // Trường không có ô riêng (trong drawer Sửa hoặc phần chuyên sâu): nhảy theo đường dẫn.
+  const page = PREFIX_PAGES[issue.path.split('.')[0]] ?? 'c0';
+  return { page, target: `path:${issue.path}` };
 }
 
 export function collectWarnings(result: ProjectResult): Warning[] {

@@ -2,7 +2,7 @@
 import { DRAIN_FIXTURE_LABELS } from '../../constants/defaults';
 import type { CalcRow, DrainGroup, DrainGroupType, ProjectInput } from '../../types/waterSystem';
 import { normalize } from '../excelMath';
-import { DATABASE_RANGES, DRAIN_SIZE_TO_UPVC, DRAIN_TABLE, DRAIN_UNITS, MIN_STACK_SIZE } from '../lookupTables';
+import { DATABASE_RANGES, DRAIN_SIZE_TO_UPVC, DRAIN_TABLE, DRAIN_UNITS, MIN_DRAIN_SIZE } from '../lookupTables';
 import { Context, missingRow, SheetBuilder, sumRows } from '../rows';
 import type { ColdRows } from './c4Cold';
 
@@ -33,11 +33,14 @@ export function chooseDrainSize(load: number, type: DrainGroupType) {
   return DRAIN_TABLE.find((row) => row[type] !== null && row[type]! >= total) ?? null;
 }
 
-/** Đường kính tối thiểu của trục; null với ống ngang và thông hơi. */
-export function minStackSize(group: DrainGroup): number | null {
-  if (group.type !== 'stack') return null;
-  const blackWater = group.items.some((item) => item.fixture === 'toilet' || item.fixture === 'urinal');
-  return blackWater ? MIN_STACK_SIZE.blackWater : MIN_STACK_SIZE.greyWater;
+/**
+ * Đường kính tối thiểu theo loại ống và thiết bị có trong trục (xét theo dòng thiết bị, không theo
+ * số lượng); null = không giới hạn.
+ */
+export function minDrainSize(group: DrainGroup): number | null {
+  const has = (...fixtures: DrainGroup['items'][number]['fixture'][]) => group.items.some((item) => fixtures.includes(item.fixture));
+  if (group.type === 'stack') return has('toilet', 'urinal') ? MIN_DRAIN_SIZE.blackWaterStack : MIN_DRAIN_SIZE.greyWaterStack;
+  return group.type === 'horizontal' && has('toilet') ? MIN_DRAIN_SIZE.toiletHorizontal : null;
 }
 
 const tableSizeFor = (outside: number) =>
@@ -78,7 +81,7 @@ export function calculateDrainage(input: ProjectInput, context: Context, cold: C
 
     const totals: CalcRow[] = [];
     const counted: number[] = [];
-    const minimum = minStackSize(group);
+    const minimum = minDrainSize(group);
     group.items.forEach((item, itemIndex) => {
       const line = row;
       row += 1;
@@ -169,7 +172,8 @@ export function calculateDrainage(input: ProjectInput, context: Context, cold: C
           },
         });
     if (I.status === 'fail' && minimum !== null && Number(I.value) < minimum) {
-      I.reason = `${group.name}: D${I.value} nhỏ hơn đường kính tối thiểu D${minimum} của ống đứng`;
+      const kind = group.type === 'stack' ? 'ống đứng' : 'ống ngang thoát xí';
+      I.reason = `${group.name}: D${I.value} nhỏ hơn đường kính tối thiểu D${minimum} của ${kind}`;
     }
     const K = blank
       ? sheet.blank({ cell: `K${totalRow}`, label: label('Tên ống') })

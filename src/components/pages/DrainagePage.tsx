@@ -1,17 +1,38 @@
-// C.5: thiết bị và chiều dài (đầu vào), hệ số/vật liệu/PN (hiệu chỉnh), đường kính và sức tải (kết quả).
-import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
-import { App, Button, Dropdown, Space, Tag, Typography } from 'antd';
+// C.5: mỗi trục một dòng (thiết bị, chiều dài, cỡ ống); thiết bị sửa trong drawer.
+import { DeleteOutlined, EditOutlined, EllipsisOutlined, PlusOutlined } from '@ant-design/icons';
+import { App, Button, Card, Dropdown, Space } from 'antd';
 import { useState } from 'react';
 import { newDrainGroup } from '../../constants/defaults';
-import { MIN_STACK_SIZE } from '../../engine/lookupTables';
+import { formatValue } from '../../engine/rows';
 import { DRAIN_GROUP_TYPES } from '../../engine/sheets/c5Drainage';
 import { useProject } from '../../state/ProjectContext';
-import type { DrainGroupType, SheetLine } from '../../types/waterSystem';
+import type { CalcRow, DrainGroup, DrainGroupType, SheetLine } from '../../types/waterSystem';
 import { DrainGroupDrawer } from '../input-panel/DrainGroupDrawer';
 import { CellView } from '../result-panel/CellView';
 import { LineTable } from '../result-panel/LineTable';
-import { Block, RestoreButton, SheetFrame } from '../result-panel/SheetFrame';
 import { StatusTag } from '../result-panel/StatusTag';
+import { MissingList, Verdict } from '../simple/results';
+import { SimpleField } from '../simple/SimpleField';
+import { SimpleFrame } from '../simple/SimpleFrame';
+import { advancedRows, simpleInputs } from './simpleView';
+
+/** Cỡ ống và kết luận; tải vượt bảng 7-5 thì chọn cỡ ngay tại dòng. */
+function Size({ size, load, manual }: { size: CalcRow; load: CalcRow; manual: boolean }) {
+  const stuck = size.value === null && typeof load.value === 'number' && load.value > 0;
+  return (
+    <div className="route-speed" data-row={manual ? undefined : size.key}>
+      <span className="field-label">Cỡ ống</span>
+      {manual ? <SimpleField row={size} /> : <strong>{size.value === null ? '—' : `D${formatValue(size.value, 0)}`}</strong>}
+      <Verdict row={size} fail="Sức tải của cỡ đã chọn không đủ" />
+      {stuck && (
+        <span className="verdict">
+          <StatusTag status="check" />
+          <span className="verdict-reason">Tải vượt bảng 7-5: tách trục hoặc chọn cỡ tay</span>
+        </span>
+      )}
+    </div>
+  );
+}
 
 export function DrainagePage() {
   const { input, calculation, update } = useProject();
@@ -20,6 +41,8 @@ export function DrainagePage() {
   const sheet = calculation.sheets.c5;
   const groups = input.drainage.groups;
   const totals = sheet.lines.filter((line) => line.kind === 'total');
+  const inputs = new Set(simpleInputs(calculation, 'c5'));
+  const hiddenKeys = new Set(advancedRows(calculation, 'c5').map((row) => row.key));
 
   const add = (type: DrainGroupType) => {
     const group = newDrainGroup(type);
@@ -38,36 +61,50 @@ export function DrainagePage() {
         }),
     });
 
-  const groupName = (line: SheetLine) => {
-    const group = groups.find((g) => g.id === line.id);
-    return group ? (
-      <>
-        <Typography.Text>{group.name}</Typography.Text>
-        <Tag className="tag-total">{DRAIN_GROUP_TYPES[group.type]}</Tag>
-      </>
-    ) : (
-      line.title
-    );
+  /** "Ống đứng · 39 xí bệt · 26 tiểu"; bỏ loại bằng 0. */
+  const summary = (group: DrainGroup) => {
+    const items = sheet.lines
+      .filter((line) => line.id === group.id && line.kind === 'item')
+      .flatMap((line) => {
+        const count = line.cells.D.value;
+        return typeof count === 'number' && count > 0 ? [`${formatValue(count, 0)} ${line.title.toLowerCase()}`] : [];
+      });
+    return [DRAIN_GROUP_TYPES[group.type], ...(items.length > 0 ? items : ['chưa có thiết bị'])].join(' · ');
   };
 
-  /** Tổng đương lượng của từng loại thiết bị trong một trục. */
-  const byDevice = (line: SheetLine) => (
-    <div className="device-totals">
-      {sheet.lines
-        .filter((item) => item.id === line.id && item.kind === 'item')
-        .map((item) => (
-          <div key={item.row}>
-            <span>{item.title}</span>
-            <CellView row={item.cells.F} compact />
-          </div>
-        ))}
-    </div>
-  );
+  /** Ô chuyên sâu của một trục; ô đã đưa ra phần Nhập thì không hiện lại. */
+  const advancedCell = (column: string) => ({
+    render: (line: SheetLine) => {
+      const row = line.cells[column];
+      return row && hiddenKeys.has(row.key) ? <CellView row={row} compact plain /> : null;
+    },
+  });
 
   return (
-    <SheetFrame sheet={sheet}>
-      <Block
-        title="Thông số đầu vào: thiết bị và chiều dài từng trục"
+    <SimpleFrame
+      sheet={sheet}
+      purpose="Chọn cỡ ống thoát và ống thông hơi cho từng trục."
+      onEdit={setEditing}
+      advanced={
+        <LineTable
+          lines={totals}
+          nameTitle="Trục thoát"
+          nameWidth={260}
+          emptyText="Chưa có trục thoát"
+          name={(line) => groups.find((group) => group.id === line.id)?.name ?? line.title}
+          columns={[
+            { title: 'Hệ số nhân đương lượng', width: 140, ...advancedCell('E') },
+            { title: 'Vật liệu ống', width: 150, ...advancedCell('H') },
+            { title: 'Áp lực PN (bar)', width: 120, ...advancedCell('J') },
+            { title: 'Cỡ ống: tự chọn / chọn tay', width: 170, ...advancedCell('I') },
+          ]}
+        />
+      }
+    >
+      <MissingList sheet="c5" />
+      <Card
+        size="small"
+        title="Các trục thoát"
         extra={
           <Dropdown
             trigger={['click']}
@@ -77,93 +114,50 @@ export function DrainagePage() {
             }}
           >
             <Button size="small" icon={<PlusOutlined />}>
-              Thêm trục thoát
+              Thêm trục
             </Button>
           </Dropdown>
         }
       >
-        <LineTable
-          lines={sheet.lines}
-          nameTitle="Trục thoát / thiết bị"
-          nameWidth={260}
-          emptyText="Chưa có trục thoát"
-          name={(line) => {
-            if (line.kind === 'item') return <span className="indent">{line.title}</span>;
-            if (line.kind === 'total') return <Typography.Text type="secondary">Chiều dài ống của trục</Typography.Text>;
-            const group = groups.find((g) => g.id === line.id);
-            if (!group) return line.title;
-            return (
-              <Space wrap>
-                <Typography.Text strong>{group.name}</Typography.Text>
-                <Tag>{DRAIN_GROUP_TYPES[group.type]}</Tag>
+        <div className="route-head drain-row">
+          <span>Trục và thiết bị</span>
+          <span>Chiều dài</span>
+          <span>Cỡ ống</span>
+          <span />
+        </div>
+        {totals.map((line) => {
+          const group = groups.find((item) => item.id === line.id)!;
+          return (
+            <div key={line.row} className="route-row drain-row">
+              <div className="route-main">
+                <strong>{group.name}</strong>
+                <span className="route-summary">{summary(group)}</span>
+              </div>
+              <div>
+                <span className="field-label">Chiều dài</span>
+                <SimpleField row={line.cells.G} />
+              </div>
+              <Size size={line.cells.I} load={line.cells.F} manual={inputs.has(line.cells.I)} />
+              <Space.Compact className="route-actions">
                 <Button size="small" icon={<EditOutlined />} aria-label={`Sửa trục ${group.name}`} onClick={() => setEditing(group.id)}>
-                  Sửa trục
+                  Sửa
                 </Button>
-                <Button size="small" danger icon={<DeleteOutlined />} aria-label={`Xóa trục ${group.name}`} onClick={() => remove(group.id, group.name)}>
-                  Xóa
-                </Button>
-              </Space>
-            );
-          }}
-          columns={[
-            { title: 'Số lượng (cái)', width: 150, cell: 'D', view: { showSource: true } },
-            {
-              title: 'Đương lượng mỗi thiết bị',
-              width: 130,
-              render: (line) => (line.kind === 'item' ? <CellView row={line.cells.E} compact /> : null),
-            },
-            { title: 'Chiều dài L (m)', width: 130, cell: 'G' },
-          ]}
-        />
-      </Block>
-      <Block
-        title="Hiệu chỉnh / giả thiết"
-        extra={<RestoreButton rows={totals.flatMap((line) => [line.cells.E, line.cells.H, line.cells.J, line.cells.I])} title="hệ số, vật liệu, PN và cỡ ống của C.5" />}
-      >
-        <LineTable
-          lines={totals}
-          nameTitle="Trục thoát"
-          nameWidth={300}
-          emptyText="Chưa có trục thoát"
-          name={groupName}
-          columns={[
-            { title: 'Hệ số nhân tổng đương lượng', width: 150, cell: 'E' },
-            { title: 'Vật liệu ống', width: 150, cell: 'H' },
-            { title: 'Áp lực PN (bar)', width: 120, cell: 'J' },
-          ]}
-        />
-      </Block>
-      <Block title="Kết quả: tổng đương lượng, đường kính và sức tải">
-        <LineTable
-          lines={totals}
-          nameTitle="Trục thoát"
-          nameWidth={220}
-          emptyText="Chưa có trục thoát"
-          name={groupName}
-          columns={[
-            { title: 'Theo thiết bị', width: 190, render: byDevice, align: 'left' },
-            { title: 'Tổng đương lượng ∑N', width: 96, cell: 'F' },
-            { title: 'D ngoài (mm): tự chọn / nhập tay', width: 138, cell: 'I' },
-            { title: 'Sức tải cho phép', width: 90, cell: 'L' },
-            {
-              title: 'Kiểm tra sức tải',
-              width: 130,
-              align: 'center',
-              render: (line) => {
-                const row = line.cells.I;
-                const status = row.status ?? (row.value === null && row.reason ? 'check' : null);
-                return status ? <StatusTag status={status} reason={row.reason} /> : '—';
-              },
-            },
-            { title: 'Ống chọn', width: 150, cell: 'K', align: 'left' },
-          ]}
-        />
-        <Typography.Paragraph type="secondary" className="table-note">
-          Đường kính tự chọn là cỡ nhỏ nhất của bảng 7-5 có sức tải lớn hơn hoặc bằng tổng đương lượng, theo đúng loại ống của trục.
-          Ống đứng không nhỏ hơn D{MIN_STACK_SIZE.blackWater} (trục có xí hoặc tiểu) hoặc D{MIN_STACK_SIZE.greyWater} (trục còn lại).
-        </Typography.Paragraph>
-      </Block>
+                <Dropdown
+                  trigger={['click']}
+                  menu={{
+                    items: [{ key: 'remove', icon: <DeleteOutlined />, label: 'Xóa trục', danger: true }],
+                    onClick: () => remove(group.id, group.name),
+                  }}
+                >
+                  <Button size="small" icon={<EllipsisOutlined />} aria-label={`Thao tác khác với trục ${group.name}`} />
+                </Dropdown>
+              </Space.Compact>
+            </div>
+          );
+        })}
+        {totals.length === 0 && <div className="list-empty">Chưa có trục thoát</div>}
+      </Card>
       <DrainGroupDrawer groupId={editing} onClose={() => setEditing(null)} />
-    </SheetFrame>
+    </SimpleFrame>
   );
 }

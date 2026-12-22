@@ -206,10 +206,10 @@ export const DRAIN_SIZE_TO_UPVC: Readonly<Record<number, number>> = {
 };
 
 /**
- * Đường kính ngoài nhỏ nhất (mm) của ống đứng thoát: trục có xí hoặc tiểu, và trục nước xám
- * (rửa, máy giặt, bếp). Không áp dụng cho ống ngang và ống thông hơi.
+ * Đường kính ngoài nhỏ nhất (mm) của ống thoát: ống đứng có xí hoặc tiểu, ống đứng nước xám
+ * (rửa, máy giặt, bếp) và ống ngang có thoát xí. Ống ngang còn lại và ống thông hơi không giới hạn.
  */
-export const MIN_STACK_SIZE = { blackWater: 110, greyWater: 90 } as const;
+export const MIN_DRAIN_SIZE = { blackWaterStack: 110, greyWaterStack: 90, toiletHorizontal: 110 } as const;
 
 /** DN dùng năng lực của cột khác trong bảng thoát mưa, đúng như workbook. */
 export const STORM_DN_ALIAS: Readonly<Record<number, number>> = { 50: 80, 60: 80, 65: 80, 75: 80, 110: 100 };

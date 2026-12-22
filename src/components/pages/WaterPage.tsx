@@ -1,50 +1,137 @@
-// C.1: bảng khu vực dùng nước, hệ số hiệu chỉnh và lưu lượng tổng hợp.
+// C.1: mỗi khu vực một dòng nhập, kết quả nước cấp và nước thải; phần còn lại ở chuyên sâu.
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
-import { App, Button, Input, Radio, Select, Space, Table, Tooltip, Typography } from 'antd';
-import type { ColumnsType } from 'antd/es/table';
+import { App, Button, Card, Flex, Input, Radio, Select, Table, Tooltip, Typography } from 'antd';
 import { newArea } from '../../constants/defaults';
+import { formatValue } from '../../engine/rows';
 import { useProject } from '../../state/ProjectContext';
-import type { CalcRow, SheetLine, WaterArea } from '../../types/waterSystem';
+import type { SheetLine, WaterArea } from '../../types/waterSystem';
 import { FieldTable } from '../input-panel/FieldTable';
 import { FieldError } from '../input-panel/ValueEditor';
-import { CellView } from '../result-panel/CellView';
-import { Block, RestoreButton, SheetFrame } from '../result-panel/SheetFrame';
+import { Metric, MissingList, ResultCard } from '../simple/results';
+import { SimpleField } from '../simple/SimpleField';
+import { SimpleFrame } from '../simple/SimpleFrame';
+import { advancedRows, simpleInputs, waterFlows } from './simpleView';
 
-interface AreaItem {
-  area: WaterArea;
-  index: number;
-  line: SheetLine | undefined;
-}
+const CATEGORIES = [
+  ['domestic', 'Nước sinh hoạt', 'Thêm khu vực sinh hoạt'],
+  ['technical', 'Nước kỹ thuật (tưới cây, rửa sàn…)', 'Thêm nhu cầu kỹ thuật'],
+] as const;
 
-function AreaTable({ category }: { category: WaterArea['category'] }) {
-  const { input, calculation, setValue, update } = useProject();
+function AreaRow({ area, index, line }: { area: WaterArea; index: number; line: SheetLine }) {
+  const { calculation, setValue, update } = useProject();
   const { modal } = App.useApp();
-  const sheet = calculation.sheets.c1;
-  const items: AreaItem[] = input.water.areas
-    .map((area, index) => ({ area, index, line: sheet.lines.find((line) => line.id === area.id) }))
-    .filter((item) => item.area.category === category);
-
-  const header = sheet.lines.find(
-    (line) => line.kind === 'section' && line.title === (category === 'domestic' ? 'Nước sinh hoạt' : 'Cấp nước kỹ thuật'),
-  );
-  const domestic = category === 'domestic';
-
-  const cell = (item: AreaItem, column: string) => {
-    const row = item.line?.cells[column];
-    return row ? <CellView row={row} compact /> : <span className="empty-value">—</span>;
+  const inputs = simpleInputs(calculation, 'c1');
+  const field = (column: string, label: string, unit?: string) => {
+    const row = line.cells[column];
+    return row && inputs.includes(row) ? <SimpleField row={row} label={label} unit={unit} /> : null;
   };
+  const water = line.cells.J;
 
-  const remove = (item: AreaItem) =>
+  const remove = () =>
     modal.confirm({
-      title: `Xóa khu vực "${item.area.name}"?`,
+      title: `Xóa khu vực "${area.name}"?`,
       okText: 'Xóa',
       okButtonProps: { danger: true },
       cancelText: 'Hủy',
       onOk: () =>
         update((draft) => {
-          draft.water.areas.splice(item.index, 1);
+          draft.water.areas.splice(index, 1);
         }),
     });
+
+  return (
+    <div className="area-row">
+      <div className="field area-name">
+        <div className="field-label">Khu vực</div>
+        <Input aria-label="Tên khu vực" value={area.name} onChange={(e) => setValue(`water.areas.${index}.name`, e.target.value)} />
+      </div>
+      <div className="field area-method">
+        <div className="field-label">Tính theo</div>
+        <Select
+          aria-label={`Cách tính - ${area.name}`}
+          style={{ width: '100%' }}
+          value={area.method}
+          options={[
+            { value: 'person', label: 'Số người' },
+            { value: 'area', label: 'Diện tích' },
+          ]}
+          onChange={(value) => setValue(`water.areas.${index}.method`, value)}
+        />
+      </div>
+      <div className="area-amount">
+        {field('C', 'Diện tích')}
+        {field('D', 'Số phòng/căn')}
+        {field('E', 'Người/phòng')}
+        {field('G', 'Số người')}
+      </div>
+      <div className="area-rate">{field('H', 'Định mức')}</div>
+      <div className="area-shift">{field('I', 'Số ca', '')}</div>
+      <div className="area-end">
+        <div className="area-result" data-row={water.key}>
+          <div className="field-label">Nước dùng</div>
+          <div className="area-water">
+            {water.value === null ? <span className="metric-empty">—</span> : <strong>{formatValue(water.value, water.digits)}</strong>} m³/ngày
+          </div>
+        </div>
+        <Button type="text" danger aria-label={`Xóa khu vực ${area.name}`} icon={<DeleteOutlined />} onClick={remove} />
+      </div>
+    </div>
+  );
+}
+
+function AreaList() {
+  const { input, calculation, update } = useProject();
+  const { lines } = calculation.sheets.c1;
+  return (
+    <>
+      {CATEGORIES.map(([category, title, add]) => (
+        <Card key={category} size="small" title={title}>
+          <div className="area-list">
+            <div className="area-row area-head" aria-hidden="true">
+              <span className="area-name">Khu vực</span>
+              <span className="area-method">Tính theo</span>
+              <span className="area-amount">Số lượng</span>
+              <span className="area-rate">Định mức</span>
+              <span className="area-shift">Số ca</span>
+              <span className="area-end">Nước dùng</span>
+            </div>
+            {input.water.areas.map((area, index) => {
+              const line = lines.find((item) => item.id === area.id);
+              return area.category === category && line ? <AreaRow key={area.id} area={area} index={index} line={line} /> : null;
+            })}
+          </div>
+          <Button type="dashed" block icon={<PlusOutlined />} onClick={() => update((draft) => void draft.water.areas.push(newArea(category)))}>
+            {add}
+          </Button>
+        </Card>
+      ))}
+    </>
+  );
+}
+
+function Results() {
+  const { calculation } = useProject();
+  const flows = waterFlows(calculation);
+  return (
+    <>
+      <MissingList sheet="c1" />
+      <ResultCard title="Nước cấp">
+        <Metric row={flows.dayMax} label="Ngày dùng nhiều nhất" />
+        <Metric row={flows.hourMax} label="Giờ cao điểm" />
+        <Metric row={flows.secondMax} label="Mỗi giây lúc cao điểm" />
+      </ResultCard>
+      <ResultCard title="Nước thải">
+        <Metric row={flows.sewageDay} label="Ngày nhiều nhất" />
+        <Metric row={flows.sewageHour} label="Giờ cao điểm" />
+      </ResultCard>
+    </>
+  );
+}
+
+/** Thông tin ít đổi của từng khu vực: chú thích, cách nhập số người, khu căn hộ. */
+function AreaDetails() {
+  const { input, setValue, update } = useProject();
+  const items = input.water.areas.map((area, index) => ({ area, index }));
 
   const setResidential = (index: number) =>
     update((draft) => {
@@ -53,178 +140,106 @@ function AreaTable({ category }: { category: WaterArea['category'] }) {
       });
     });
 
-  const columns: ColumnsType<AreaItem> = [
-    {
-      title: 'Khu vực / chú thích',
-      width: 172,
-      fixed: 'left',
-      render: (_, { area, index }) => (
-        <Space direction="vertical" size={4} style={{ width: '100%' }}>
-          <Input aria-label="Tên khu vực" size="small" value={area.name} onChange={(e) => setValue(`water.areas.${index}.name`, e.target.value)} />
-          <Input
-            aria-label={`Chú thích - ${area.name}`}
-            size="small"
-            placeholder="Chú thích"
-            value={area.note}
-            onChange={(e) => setValue(`water.areas.${index}.note`, e.target.value)}
-          />
-          <FieldError path={`water.areas.${index}.isResidential`} />
-        </Space>
-      ),
-    },
-    {
-      title: 'Cách tính',
-      width: 150,
-      render: (_, { area, index }) => (
-        <Space direction="vertical" size={4} style={{ width: '100%' }}>
-          <Select
-            aria-label={`Cách tính - ${area.name}`}
-            size="small"
-            style={{ width: '100%' }}
-            value={area.method}
-            options={[
-              { value: 'person', label: 'Theo số người' },
-              { value: 'area', label: 'Theo diện tích' },
-            ]}
-            onChange={(value) => setValue(`water.areas.${index}.method`, value)}
-          />
-          {area.method === 'person' && (
-            <Select
-              aria-label={`Cách nhập số người - ${area.name}`}
-              size="small"
-              style={{ width: '100%' }}
-              value={area.peopleMode}
-              options={[
-                { value: 'direct', label: 'Nhập số người' },
-                { value: 'byUnit', label: 'Theo số phòng/căn' },
-              ]}
-              onChange={(value) => setValue(`water.areas.${index}.peopleMode`, value)}
-            />
-          )}
-        </Space>
-      ),
-    },
-    { title: 'Diện tích sàn (m²)', width: 90, render: (_, item) => cell(item, 'C') },
-    ...(domestic
-      ? ([
-          { title: 'Số phòng / căn', width: 88, render: (_, item) => cell(item, 'D') },
-          { title: 'Người / phòng', width: 88, render: (_, item) => cell(item, 'E') },
-          { title: 'Số người', width: 88, render: (_, item) => cell(item, 'G') },
-        ] as ColumnsType<AreaItem>)
-      : []),
-    {
-      title: 'Mức tiêu thụ qic',
-      width: 104,
-      render: (_, item) => (
-        <>
-          {cell(item, 'H')}
-          <Typography.Text type="secondary" className="unit-hint">
-            {item.line?.cells.H?.unit}
-          </Typography.Text>
-        </>
-      ),
-    },
-    { title: 'Số ca (mặc định 1)', width: 72, render: (_, item) => cell(item, 'I') },
-    { title: 'Nước cấp (m³/ngày)', width: 88, align: 'right', render: (_, item) => cell(item, 'J') },
-    ...(domestic
-      ? ([
-          { title: 'Nước thải (m³/ngày)', width: 88, align: 'right', render: (_, item) => cell(item, 'K') },
-          {
-            title: 'Khu căn hộ',
-            width: 60,
-            align: 'center',
-            render: (_, { area, index }) => (
-              <Tooltip title={area.method === 'person' ? 'Nguồn định mức cho C.4 và số người cho C.8' : 'Chỉ chọn được khu tính theo số người'}>
-                <Radio
-                  aria-label={`Khu căn hộ - ${area.name}`}
-                  checked={area.isResidential}
-                  disabled={area.method !== 'person'}
-                  onChange={() => setResidential(index)}
-                />
-              </Tooltip>
-            ),
-          },
-        ] as ColumnsType<AreaItem>)
-      : []),
-    {
-      title: '',
-      width: 40,
-      fixed: 'right',
-      render: (_, item) => (
-        <Button type="text" size="small" danger aria-label={`Xóa khu vực ${item.area.name}`} icon={<DeleteOutlined />} onClick={() => remove(item)} />
-      ),
-    },
-  ];
-
-  const totals = (['G', 'J', 'K'] as const)
-    .map((column) => header?.cells[column])
-    .filter((row): row is CalcRow => Boolean(row));
-
   return (
-    <>
-      <Typography.Title level={5} className="table-title">
-        {domestic ? 'Nước sinh hoạt' : 'Cấp nước kỹ thuật'}
-      </Typography.Title>
-      <Table<AreaItem>
+    <div data-row="c1.residential">
+      <FieldError path="water.areas" />
+      <Table<(typeof items)[number]>
         size="small"
         bordered
         pagination={false}
         rowKey={(item) => item.area.id}
-        columns={columns}
         dataSource={items}
-        tableLayout="fixed"
-        scroll={{ x: domestic ? 1120 : 800 }}
-        locale={{ emptyText: 'Chưa có khu vực' }}
+        scroll={{ x: 660 }}
+        columns={[
+          { title: 'Khu vực', width: 180, render: (_, { area }) => area.name },
+          {
+            title: 'Chú thích',
+            render: (_, { area, index }) => (
+              <Input
+                aria-label={`Chú thích - ${area.name}`}
+                size="small"
+                value={area.note}
+                onChange={(e) => setValue(`water.areas.${index}.note`, e.target.value)}
+              />
+            ),
+          },
+          {
+            title: 'Cách nhập số người',
+            width: 180,
+            render: (_, { area, index }) =>
+              area.method === 'person' ? (
+                <Select
+                  aria-label={`Cách nhập số người - ${area.name}`}
+                  size="small"
+                  style={{ width: '100%' }}
+                  value={area.peopleMode}
+                  options={[
+                    { value: 'direct', label: 'Nhập số người' },
+                    { value: 'byUnit', label: 'Số phòng × người' },
+                  ]}
+                  onChange={(value) => setValue(`water.areas.${index}.peopleMode`, value)}
+                />
+              ) : (
+                '—'
+              ),
+          },
+          {
+            title: 'Khu căn hộ',
+            width: 100,
+            align: 'center',
+            render: (_, { area, index }) => (
+              <>
+                <Tooltip title={area.method === 'person' ? 'Lấy định mức cho C.4 và số người cho C.8' : 'Chỉ chọn được khu tính theo số người'}>
+                  <Radio
+                    aria-label={`Khu căn hộ - ${area.name}`}
+                    checked={area.isResidential}
+                    disabled={area.category !== 'domestic' || area.method !== 'person'}
+                    onChange={() => setResidential(index)}
+                  />
+                </Tooltip>
+                <FieldError path={`water.areas.${index}.isResidential`} />
+              </>
+            ),
+          },
+        ]}
       />
-      <Space wrap className="table-footer">
-        <Button size="small" icon={<PlusOutlined />} onClick={() => update((draft) => void draft.water.areas.push(newArea(category)))}>
-          {domestic ? 'Thêm khu vực sinh hoạt' : 'Thêm nhu cầu kỹ thuật'}
-        </Button>
-        {totals.map((row) => (
-          <span key={row.key} className="total-item">
-            {row.label}: <CellView row={row} readOnly /> {row.unit}
-          </span>
-        ))}
-      </Space>
-    </>
+    </div>
   );
 }
 
 export function WaterPage() {
   const { calculation } = useProject();
   const sheet = calculation.sheets.c1;
-  const { water } = calculation.parts;
-  const adjust = sheet.rows.filter((row) => row.path?.startsWith('water.') && row.role === 'default' && !row.overridable);
-  const flows = sheet.lines.filter((line) => line.cells.J && line.cells.K && line.kind === 'total');
+  const inputs = simpleInputs(calculation, 'c1');
+  const beta = calculation.parts.water.J22;
+  const coefficients = advancedRows(calculation, 'c1');
+  const areasInvalid = calculation.issues.some((issue) => /^water\.areas(\.\d+\.isResidential)?$/.test(issue.path));
 
   return (
-    <SheetFrame sheet={sheet}>
-      <Block title="Thông số đầu vào">
-        <FieldError path="water.areas" />
-        <AreaTable category="domestic" />
-        <AreaTable category="technical" />
-      </Block>
-      <Block title="Hiệu chỉnh / giả thiết" extra={<RestoreButton rows={adjust} title="hệ số của C.1" />}>
-        <FieldTable sections={[{ title: '', rows: adjust }]} />
-      </Block>
-      <Block title="Kết quả" extra={<RestoreButton rows={[water.J22]} title="hệ số βmax" />}>
-        <FieldTable sections={[{ title: 'Hệ số dùng nước giờ lớn nhất', rows: [water.J22, water.J20] }]} />
-        <Table<SheetLine>
-          className="flow-table"
-          size="small"
-          bordered
-          pagination={false}
-          rowKey="row"
-          dataSource={flows}
-          scroll={{ x: 560 }}
-          columns={[
-            { title: 'Hạng mục', dataIndex: 'title' },
-            { title: 'Nước cấp', width: 170, align: 'right', render: (_, line) => <CellView row={line.cells.J} readOnly /> },
-            { title: 'Nước thải', width: 170, align: 'right', render: (_, line) => <CellView row={line.cells.K} readOnly /> },
-            { title: 'Đơn vị', width: 90, render: (_, line) => line.cells.J.unit },
-          ]}
-        />
-      </Block>
-    </SheetFrame>
+    <SimpleFrame
+      sheet={sheet}
+      purpose="Tính lượng nước cả công trình dùng và thải ra mỗi ngày."
+      input={
+        <>
+          {areasInvalid && <Typography.Text type="danger">Cần chọn đúng một khu căn hộ trong Hiệu chỉnh chuyên sâu.</Typography.Text>}
+          <AreaList />
+          {inputs.includes(beta) && (
+            <Card size="small" title="Cần nhập thêm">
+              <Flex vertical gap={4}>
+                <Typography.Text type="secondary">Số người nằm ngoài khoảng bảng tính tự tra hệ số βmax.</Typography.Text>
+                <SimpleField row={beta} label="Hệ số βmax" />
+              </Flex>
+            </Card>
+          )}
+        </>
+      }
+      result={<Results />}
+      advanced={
+        <>
+          <AreaDetails />
+          <FieldTable sections={[{ title: 'Hệ số tính toán', rows: coefficients }]} />
+        </>
+      }
+    />
   );
 }

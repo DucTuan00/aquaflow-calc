@@ -9,14 +9,16 @@ import { type SaveState, useProject } from '../../state/ProjectContext';
 import { ColdPage } from '../pages/ColdPage';
 import { DatabasePage } from '../pages/DatabasePage';
 import { DrainagePage } from '../pages/DrainagePage';
-import { FixedSheetPage } from '../pages/FixedSheetPage';
+import { GreasePage, SepticPage, TankPage } from '../pages/FixedSheetPage';
 import { OverviewPage } from '../pages/OverviewPage';
+import { PumpPage } from '../pages/PumpPage';
 import { SchematicPage } from '../pages/SchematicPage';
 import { StormPage } from '../pages/StormPage';
 import { WaterPage } from '../pages/WaterPage';
 import { ExportButton } from './ExportButton';
 import { ProjectDrawer, useProjectSwitch } from './ProjectDrawer';
-import { SideMenu, usePageTitle } from './SideMenu';
+import { pageTitle } from './pageTitles';
+import { SideMenu } from './SideMenu';
 
 function renderPage(page: PageId): ReactNode {
   switch (page) {
@@ -30,11 +32,14 @@ function renderPage(page: PageId): ReactNode {
       return <DrainagePage />;
     case 'c6':
       return <StormPage />;
-    case 'c2':
     case 'c3':
+      return <PumpPage />;
+    case 'c2':
+      return <TankPage />;
     case 'c7':
+      return <SepticPage />;
     case 'c8':
-      return <FixedSheetPage key={page} id={page} />;
+      return <GreasePage />;
     case 'schematic':
       return <SchematicPage />;
     case 'database':
@@ -61,14 +66,31 @@ function useFocusedCell() {
       return undefined;
     }
     let element: Element | null = null;
-    const timer = window.setTimeout(() => {
-      element = document.querySelector(`[data-row="${CSS.escape(focus.key)}"]`);
-      element?.scrollIntoView({ block: 'center', inline: 'center' });
-      element?.classList.add('flash');
+    let tries = 0;
+    let settle = 0;
+    const show = () => element?.scrollIntoView({ block: 'center', inline: 'center' });
+    // Ô có thể chỉ xuất hiện sau khi khối chuyên sâu hoặc drawer Sửa mở xong.
+    const timer = window.setInterval(() => {
+      const found = document.querySelector(`[data-row="${CSS.escape(focus.key)}"]`);
+      tries += 1;
+      if (!found || found.getClientRects().length === 0) {
+        if (tries > 20) {
+          window.clearInterval(timer);
+          window.scrollTo({ top: 0 });
+        }
+        return;
+      }
+      window.clearInterval(timer);
+      element = found;
+      element.classList.add('flash');
+      show();
+      // Cuộn lại sau khi hiệu ứng mở đã ổn định.
+      settle = window.setTimeout(show, 350);
     }, 60);
-    const clear = window.setTimeout(() => element?.classList.remove('flash'), 2600);
+    const clear = window.setTimeout(() => element?.classList.remove('flash'), 3200);
     return () => {
-      window.clearTimeout(timer);
+      window.clearInterval(timer);
+      window.clearTimeout(settle);
       window.clearTimeout(clear);
       element?.classList.remove('flash');
     };
@@ -85,7 +107,7 @@ export function AppShell() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [projectsOpen, setProjectsOpen] = useState(false);
   const switchTo = useProjectSwitch();
-  const title = usePageTitle(page);
+  const title = pageTitle(page);
   useFocusedCell();
 
   const headerButton = (label: string, icon: ReactNode, onClick: () => void) => (

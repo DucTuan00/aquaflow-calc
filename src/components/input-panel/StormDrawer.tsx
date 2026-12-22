@@ -105,7 +105,7 @@ export function StormDrawer({ areaId, onClose }: { areaId: string | null; onClos
             <Form.Item label="Tên khu vực">
               <Input aria-label="Tên khu vực" value={area.name} onChange={(e) => setValue(`${path}.name`, e.target.value)} />
             </Form.Item>
-            <Form.Item label="Loại khu vực" help="Mái tính Af + Aw/3; lô gia và hốc giàn nóng tính Af + 0,3×Aw">
+            <Form.Item label="Loại khu vực" help={area.kind === 'trunk' ? undefined : 'Diện tích tính toán = mặt bằng + tường / 3'}>
               <Select
                 aria-label="Loại khu vực"
                 value={area.kind}
@@ -115,18 +115,19 @@ export function StormDrawer({ areaId, onClose }: { areaId: string | null; onClos
             </Form.Item>
             {area.kind === 'trunk' && (
               <>
-                <Form.Item label="Gom lưu lượng của khu vực">
+                <Form.Item label="Gom lưu lượng của khu vực" data-row={`path:${path}.sourceId`}>
                   <Select
                     aria-label="Khu vực nguồn"
+                    className={area.sourceId === null ? 'input-missing' : undefined}
                     value={area.sourceId ?? undefined}
                     placeholder="Chọn khu vực đứng trước"
                     options={sources.map((item) => ({ value: item.id, label: item.name }))}
                     onChange={(value) => setValue(`${path}.sourceId`, value)}
                   />
-                  <FieldError path={`${path}.sourceId`} />
+                  {area.sourceId !== null && <FieldError path={`${path}.sourceId`} />}
                 </Form.Item>
                 <Form.Item label="Số tầng gom">
-                  <FieldInput path={`${path}.multiplier`} label="Số tầng gom" />
+                  <FieldInput path={`${path}.multiplier`} label="Số tầng gom" missing />
                   <FieldError path={`${path}.multiplier`} />
                 </Form.Item>
               </>

@@ -3,6 +3,7 @@ import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import { Button, Card, Drawer, Flex, Form, Input, Select, Typography } from 'antd';
 import { defaultTotalFactor, DRAIN_FIXTURE_LABELS, newDrainItem } from '../../constants/defaults';
 import { DRAIN_UNITS } from '../../engine/lookupTables';
+import { formatValue } from '../../engine/rows';
 import { DRAIN_GROUP_TYPES } from '../../engine/sheets/c5Drainage';
 import { useProject } from '../../state/ProjectContext';
 import type { DrainFixture, DrainGroupType } from '../../types/waterSystem';
@@ -11,11 +12,14 @@ import { FieldError, FieldInput } from './ValueEditor';
 const MANUAL = 'manual';
 
 export function DrainGroupDrawer({ groupId, onClose }: { groupId: string | null; onClose: () => void }) {
-  const { input, setValue, update } = useProject();
+  const { input, calculation, setValue, update } = useProject();
   const index = input.drainage.groups.findIndex((group) => group.id === groupId);
   const group = input.drainage.groups[index];
   const path = `drainage.groups.${index}`;
   const fixtures = Object.keys(DRAIN_FIXTURE_LABELS) as DrainFixture[];
+  /** Ô số lượng trên bảng tính của một thiết bị, để cảnh báo cuộn tới đúng ô. */
+  const countKey = (position: number) =>
+    calculation.sheets.c5.rows.find((row) => row.path === `${path}.items.${position}.manualCount`)?.key;
 
   const sources = [
     { value: MANUAL, label: 'Nhập tay' },
@@ -55,7 +59,7 @@ export function DrainGroupDrawer({ groupId, onClose }: { groupId: string | null;
                   aria-label={`Thiết bị ${position + 1}`}
                   style={{ width: 130 }}
                   value={item.fixture}
-                  options={fixtures.map((value) => ({ value, label: `${DRAIN_FIXTURE_LABELS[value]} (${DRAIN_UNITS[value]})` }))}
+                  options={fixtures.map((value) => ({ value, label: `${DRAIN_FIXTURE_LABELS[value]} (${formatValue(DRAIN_UNITS[value], 2)})` }))}
                   onChange={(value) => setValue(`${path}.items.${position}.fixture`, value)}
                 />
                 <Select
@@ -66,8 +70,8 @@ export function DrainGroupDrawer({ groupId, onClose }: { groupId: string | null;
                   onChange={(value) => setValue(`${path}.items.${position}.countSource`, value === MANUAL ? null : value)}
                 />
                 {item.countSource === null && (
-                  <div style={{ width: 100 }}>
-                    <FieldInput path={`${path}.items.${position}.manualCount`} label={`Số lượng ${position + 1}`} />
+                  <div style={{ width: 100 }} data-row={countKey(position)}>
+                    <FieldInput path={`${path}.items.${position}.manualCount`} label={`Số lượng ${position + 1}`} missing />
                   </div>
                 )}
                 <Button

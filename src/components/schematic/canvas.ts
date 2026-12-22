@@ -21,6 +21,9 @@ export const COLORS = {
 
 export const FONT_FAMILY = 'Arial, Helvetica, sans-serif';
 
+/** Cỡ chữ đủ lớn để còn đọc được khi thu bản vẽ vừa màn hình 1440×900. */
+export const FONT = { small: 12.5, base: 13, box: 14, title: 15 } as const;
+
 export type Point = [number, number];
 export type Anchor = 'start' | 'middle' | 'end';
 
@@ -34,6 +37,7 @@ export type Shape =
 export type TextShape = Extract<Shape, { kind: 'text' }>;
 
 export interface Drawing {
+  title: string;
   width: number;
   height: number;
   shapes: Shape[];
@@ -79,7 +83,7 @@ export class Canvas {
   }
 
   text(x: number, y: number, text: string, options: { size?: number; color?: string; bold?: boolean; anchor?: Anchor } = {}) {
-    const { size = 11, color = COLORS.ink, bold = false, anchor = 'start' } = options;
+    const { size = FONT.base, color = COLORS.ink, bold = false, anchor = 'start' } = options;
     this.shapes.push({ kind: 'text', x, y, text, size, color, bold, anchor });
   }
 

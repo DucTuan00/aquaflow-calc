@@ -49,13 +49,13 @@ export function ExportButton({ compact }: { compact?: boolean }) {
     }
     setBusy(true);
     try {
-      const [{ downloadExcel }, { renderSchematicImage }] = await Promise.all([
+      const [{ downloadExcel }, { renderSchematicImages }] = await Promise.all([
         import('../../services/excelExport'),
         import('../schematic/exportImage'),
       ]);
       // Ảnh sơ đồ lỗi thì vẫn xuất bảng tính và nói rõ.
       let failed = false;
-      const schematic = await renderSchematicImage(input, calculation).catch((error: unknown) => {
+      const schematic = await renderSchematicImages(input, calculation).catch((error: unknown) => {
         console.error(error);
         failed = true;
         return undefined;

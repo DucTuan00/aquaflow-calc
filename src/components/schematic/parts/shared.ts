@@ -8,6 +8,8 @@ export const show = (value: number | null, digits = 1) => (value === null ? MISS
 export interface Level {
   /** Tầng nổi 1..n, tầng hầm -1..-k. */
   floor: number;
+  /** Số thứ tự đếm từ tầng thấp nhất lên, từ 1. */
+  level: number;
   top: number;
   mid: number;
   bottom: number;

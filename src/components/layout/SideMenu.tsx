@@ -6,6 +6,7 @@ import { type PageId, useNavigation } from '../../state/navigation';
 import { useProject } from '../../state/ProjectContext';
 import type { CalcStatus } from '../../types/waterSystem';
 import { STATUS_TEXT } from '../result-panel/rowStyle';
+import { SHORT_TITLES } from './pageTitles';
 
 const SYMBOLS: Record<CalcStatus, string> = { pass: '✓', fail: '✕', check: '!' };
 
@@ -16,24 +17,6 @@ function StatusDot({ status }: { status: CalcStatus }) {
       {SYMBOLS[status]}
     </span>
   );
-}
-
-const SHORT_TITLES = {
-  c1: 'Nhu cầu dùng nước',
-  c2: 'Bể, đồng hồ, ống cấp',
-  c3: 'Bơm nước',
-  c4: 'Thủy lực cấp nước',
-  c5: 'Thủy lực thoát nước',
-  c6: 'Thoát nước mưa',
-  c7: 'Bể tự hoại',
-  c8: 'Bể tách mỡ',
-} as const;
-
-export function usePageTitle(page: PageId): string {
-  if (page === 'c0') return 'C.0 Tổng quan';
-  if (page === 'schematic') return 'Sơ đồ nguyên lý';
-  if (page === 'database') return 'C.0 Database';
-  return `${sheetCode(page)} ${SHORT_TITLES[page]}`;
 }
 
 export function SideMenu({ collapsed, onSelect }: { collapsed?: boolean; onSelect?: () => void }) {
