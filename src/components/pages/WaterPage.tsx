@@ -1,5 +1,5 @@
 // C.1: mỗi khu vực một dòng nhập, kết quả nước cấp và nước thải; phần còn lại ở chuyên sâu.
-import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
+import { DeleteOutlined, HomeFilled, PlusOutlined } from '@ant-design/icons';
 import { App, Button, Card, Flex, Input, Radio, Select, Table, Tooltip, Typography } from 'antd';
 import { newArea } from '../../constants/defaults';
 import { formatValue } from '../../engine/rows';
@@ -7,14 +7,16 @@ import { useProject } from '../../state/ProjectContext';
 import type { SheetLine, WaterArea } from '../../types/waterSystem';
 import { FieldTable } from '../input-panel/FieldTable';
 import { FieldError } from '../input-panel/ValueEditor';
+import { DropIcon, WaveIcon } from '../simple/graphics';
+import { CardTitle } from '../simple/Panel';
 import { Metric, MissingList, ResultCard } from '../simple/results';
 import { SimpleField } from '../simple/SimpleField';
 import { SimpleFrame } from '../simple/SimpleFrame';
 import { advancedRows, simpleInputs, waterFlows } from './simpleView';
 
 const CATEGORIES = [
-  ['domestic', 'Nước sinh hoạt', 'Thêm khu vực sinh hoạt'],
-  ['technical', 'Nước kỹ thuật (tưới cây, rửa sàn…)', 'Thêm nhu cầu kỹ thuật'],
+  ['domestic', 'Nước sinh hoạt', 'Thêm khu vực sinh hoạt', 'blue', <DropIcon />],
+  ['technical', 'Nước kỹ thuật (tưới cây, rửa sàn…)', 'Thêm nhu cầu kỹ thuật', 'green', <WaveIcon />],
 ] as const;
 
 function AreaRow({ area, index, line }: { area: WaterArea; index: number; line: SheetLine }) {
@@ -43,7 +45,7 @@ function AreaRow({ area, index, line }: { area: WaterArea; index: number; line: 
     <div className="area-row">
       <div className="field area-name">
         <div className="field-label">Khu vực</div>
-        <Input aria-label="Tên khu vực" value={area.name} onChange={(e) => setValue(`water.areas.${index}.name`, e.target.value)} />
+        <Input aria-label="Tên khu vực" title={area.name} value={area.name} onChange={(e) => setValue(`water.areas.${index}.name`, e.target.value)} />
       </div>
       <div className="field area-method">
         <div className="field-label">Tính theo</div>
@@ -84,8 +86,8 @@ function AreaList() {
   const { lines } = calculation.sheets.c1;
   return (
     <>
-      {CATEGORIES.map(([category, title, add]) => (
-        <Card key={category} size="small" title={title}>
+      {CATEGORIES.map(([category, title, add, tone, icon]) => (
+        <Card key={category} size="small" className={`input-card tone-${tone}`} title={<CardTitle icon={icon}>{title}</CardTitle>}>
           <div className="area-list">
             <div className="area-row area-head" aria-hidden="true">
               <span className="area-name">Khu vực</span>
@@ -115,12 +117,12 @@ function Results() {
   return (
     <>
       <MissingList sheet="c1" />
-      <ResultCard title="Nước cấp">
+      <ResultCard title="Nước cấp" icon={<HomeFilled />}>
         <Metric row={flows.dayMax} label="Ngày dùng nhiều nhất" />
         <Metric row={flows.hourMax} label="Giờ cao điểm" />
         <Metric row={flows.secondMax} label="Mỗi giây lúc cao điểm" />
       </ResultCard>
-      <ResultCard title="Nước thải">
+      <ResultCard title="Nước thải" tone="green">
         <Metric row={flows.sewageDay} label="Ngày nhiều nhất" />
         <Metric row={flows.sewageHour} label="Giờ cao điểm" />
       </ResultCard>
@@ -224,7 +226,7 @@ export function WaterPage() {
           {areasInvalid && <Typography.Text type="danger">Cần chọn đúng một khu căn hộ trong Hiệu chỉnh chuyên sâu.</Typography.Text>}
           <AreaList />
           {inputs.includes(beta) && (
-            <Card size="small" title="Cần nhập thêm">
+            <Card size="small" className="input-card" title="Cần nhập thêm">
               <Flex vertical gap={4}>
                 <Typography.Text type="secondary">Số người nằm ngoài khoảng bảng tính tự tra hệ số βmax.</Typography.Text>
                 <SimpleField row={beta} label="Hệ số βmax" />
@@ -234,6 +236,7 @@ export function WaterPage() {
         </>
       }
       result={<Results />}
+      resultHint="Tổng hợp lượng nước"
       advanced={
         <>
           <AreaDetails />

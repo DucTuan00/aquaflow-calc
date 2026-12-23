@@ -12,6 +12,8 @@ import { FieldTable } from '../input-panel/FieldTable';
 import { CellView } from '../result-panel/CellView';
 import { LineTable } from '../result-panel/LineTable';
 import { shortRiserName } from '../schematic/parts/risers';
+import { DropIcon } from '../simple/graphics';
+import { CardTitle } from '../simple/Panel';
 import { MissingList, Verdict } from '../simple/results';
 import { SimpleField } from '../simple/SimpleField';
 import { SimpleFrame } from '../simple/SimpleFrame';
@@ -174,7 +176,7 @@ export function ColdPage() {
     >
       <MissingList sheet="c4" />
       {inputs.has(a) && (
-        <Card size="small" title="Cần nhập thêm">
+        <Card size="small" className="input-card" title="Cần nhập thêm">
           <div className="field-row">
             <SimpleField row={a} label="Trị số a (định mức khu căn hộ không có trong bảng tra)" className="field-wide" />
           </div>
@@ -182,7 +184,8 @@ export function ColdPage() {
       )}
       <Card
         size="small"
-        title="Các tuyến ống"
+        className="input-card"
+        title={<CardTitle icon={<DropIcon />}>Các tuyến ống</CardTitle>}
         extra={
           <Dropdown
             trigger={['click']}

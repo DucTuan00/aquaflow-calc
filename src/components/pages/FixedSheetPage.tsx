@@ -1,4 +1,5 @@
 // C.2, C.7, C.8: vài ô cần nhập bên trái, kết quả bên phải; phần còn lại ở chuyên sâu.
+import { DashboardFilled, SettingFilled } from '@ant-design/icons';
 import { Button, Card } from 'antd';
 import type { ReactNode } from 'react';
 import { formatValue } from '../../engine/rows';
@@ -7,6 +8,7 @@ import { useProject } from '../../state/ProjectContext';
 import type { CalcRow } from '../../types/waterSystem';
 import { StatusTag } from '../result-panel/StatusTag';
 import { AdvancedTable } from '../simple/AdvancedTable';
+import { CardTitle } from '../simple/Panel';
 import { Metric, MissingList, ResultCard, useCells, Verdict } from '../simple/results';
 import { SimpleField } from '../simple/SimpleField';
 import { SimpleFrame } from '../simple/SimpleFrame';
@@ -28,7 +30,7 @@ function Page({ id, purpose, title, fields, results }: PageProps) {
       sheet={calculation.sheets[id]}
       purpose={purpose}
       input={
-        <Card size="small" title={title}>
+        <Card size="small" className="input-card" title={<CardTitle icon={<SettingFilled />}>{title}</CardTitle>}>
           <div className="field-row">
             {fields.map(([address, label]) => (
               <SimpleField key={address} row={cell(address)} label={label} />
@@ -90,6 +92,7 @@ export function TankPage() {
           </ResultCard>
           <ResultCard
             title="Bể nước mái"
+            tone="green"
             extra={
               <Button type="link" size="small" onClick={() => navigate('c3')}>
                 Chỉnh ở C.3
@@ -101,7 +104,7 @@ export function TankPage() {
           <ResultCard title="Ống cấp vào bể">
             <Metric row={cell('E27')} label="Vận tốc nước" />
           </ResultCard>
-          <ResultCard title="Đồng hồ nước">
+          <ResultCard title="Đồng hồ nước" tone="green" icon={<DashboardFilled />}>
             <div className="metric" data-row={meter.key}>
               <span className="metric-label">Đồng hồ</span>
               {meter.value === null ? (
@@ -152,7 +155,7 @@ export function GreasePage() {
       title="Bể tách mỡ"
       fields={[['D11', 'Chiều cao mực nước']]}
       results={
-        <ResultCard title="Bể tách mỡ">
+        <ResultCard title="Bể tách mỡ" tone="green">
           <Metric row={cell('D5')} label="Thể tích bể" />
           <Metric row={cell('D10')} label="Diện tích bề mặt" />
           <Metric row={cell('D6')} label="Số suất ăn" />

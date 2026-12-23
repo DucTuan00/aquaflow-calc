@@ -12,6 +12,8 @@ import { ROOF_TOTAL, STORM_KIND_LABELS, StormDrawer } from '../input-panel/Storm
 import { FieldError } from '../input-panel/ValueEditor';
 import { CellView } from '../result-panel/CellView';
 import { LineTable } from '../result-panel/LineTable';
+import { DropIcon } from '../simple/graphics';
+import { CardTitle } from '../simple/Panel';
 import { MissingList } from '../simple/results';
 import { SimpleField } from '../simple/SimpleField';
 import { SimpleFrame } from '../simple/SimpleFrame';
@@ -145,7 +147,8 @@ export function StormPage() {
       <MissingList sheet="c6" />
       <Card
         size="small"
-        title="Khu vực thu nước mưa"
+        className="input-card"
+        title={<CardTitle icon={<DropIcon />}>Khu vực thu nước mưa</CardTitle>}
         extra={
           <Dropdown
             trigger={['click']}

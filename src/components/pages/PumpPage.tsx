@@ -1,9 +1,11 @@
 // C.3: thông số cần nhập của bơm chuyển và bơm tăng áp; kết quả bể mái, bơm, bình tích áp.
+import { SettingFilled } from '@ant-design/icons';
 import { Card, Flex, Segmented, Typography } from 'antd';
 import { formatValue } from '../../engine/rows';
 import { useProject } from '../../state/ProjectContext';
 import type { CalcRow } from '../../types/waterSystem';
 import { AdvancedTable } from '../simple/AdvancedTable';
+import { CardTitle } from '../simple/Panel';
 import { Metric, MissingList, ResultCard, useCells } from '../simple/results';
 import { SimpleField } from '../simple/SimpleField';
 import { SimpleFrame } from '../simple/SimpleFrame';
@@ -98,7 +100,7 @@ function Inputs() {
   return (
     <>
       {PUMP_GROUPS.map((group) => (
-        <Card key={group.title} size="small" title={group.title}>
+        <Card key={group.title} size="small" className="input-card" title={<CardTitle icon={<SettingFilled />}>{group.title}</CardTitle>}>
           <div className="field-row">
             {group.fields.map(([cell, label]) => {
               return <SimpleField key={cell} row={row(cell)} label={label} className={cell === 'G46' ? 'field-wide' : ''} />;
@@ -123,15 +125,15 @@ function Results() {
       <ResultCard title="Bể nước mái">
         <Metric row={row('E12')} label="Thể tích mỗi két" note={`(${value('E10')} két)`} />
       </ResultCard>
-      <ResultCard title="Bơm chuyển lên mái">
+      <ResultCard title="Bơm chuyển lên mái" tone="green" icon={<SettingFilled />}>
         <Metric row={row('E19')} label="Lưu lượng mỗi bơm" note={`(${value('E18')} chạy, ${value('G18')} dự phòng)`} />
         <Metric row={row('E43')} label="Cột áp" check={row('F43')} fail={LOW_HEAD} />
       </ResultCard>
-      <ResultCard title="Bơm tăng áp">
+      <ResultCard title="Bơm tăng áp" icon={<SettingFilled />}>
         <Metric row={row('E49')} label="Lưu lượng mỗi bơm" note={`(${value('G48')} bơm)`} />
         <Metric row={row('E73')} label="Cột áp" check={row('F73')} fail={LOW_HEAD} />
       </ResultCard>
-      <ResultCard title="Bình tích áp">
+      <ResultCard title="Bình tích áp" tone="green">
         <Metric row={row('E80')} label="Thể tích chọn" check={row('F80')} fail="Nhỏ hơn thể tích tính toán" />
       </ResultCard>
     </>

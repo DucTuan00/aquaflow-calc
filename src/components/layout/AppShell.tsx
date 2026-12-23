@@ -1,5 +1,5 @@
 // Khung ứng dụng: menu mục, đầu trang (dự án, trạng thái lưu, thao tác) và cảnh báo.
-import { ExperimentOutlined, FileAddOutlined, FolderOutlined, MenuOutlined } from '@ant-design/icons';
+import { ExperimentOutlined, FileAddOutlined, FileTextFilled, FolderOutlined, LeftOutlined, MenuOutlined, RightOutlined } from '@ant-design/icons';
 import { Alert, Button, Drawer, Flex, Grid, Layout, Space, Tooltip, Typography } from 'antd';
 import { type ReactNode, useEffect, useState } from 'react';
 import { APP_NAME } from '../../constants/app';
@@ -14,6 +14,7 @@ import { OverviewPage } from '../pages/OverviewPage';
 import { PumpPage } from '../pages/PumpPage';
 import { SchematicPage } from '../pages/SchematicPage';
 import { StormPage } from '../pages/StormPage';
+import { DropIcon } from '../simple/graphics';
 import { WaterPage } from '../pages/WaterPage';
 import { ExportButton } from './ExportButton';
 import { ProjectDrawer, useProjectSwitch } from './ProjectDrawer';
@@ -121,8 +122,19 @@ export function AppShell() {
   return (
     <Layout className="app">
       {!narrow && (
-        <Layout.Sider theme="light" width={232} collapsible collapsed={collapsed} onCollapse={setCollapsed} className="app-sider">
-          <div className="brand">{collapsed ? 'AF' : APP_NAME}</div>
+        <Layout.Sider
+          theme="light"
+          width={244}
+          collapsible
+          collapsed={collapsed}
+          onCollapse={setCollapsed}
+          trigger={collapsed ? <RightOutlined aria-label="Mở rộng menu" /> : <LeftOutlined aria-label="Thu gọn menu" />}
+          className="app-sider"
+        >
+          <div className="brand">
+            <DropIcon className="brand-icon" />
+            {!collapsed && APP_NAME}
+          </div>
           <SideMenu collapsed={collapsed} />
         </Layout.Sider>
       )}
@@ -134,6 +146,7 @@ export function AppShell() {
         <Layout.Header className="app-header">
           <Flex align="center" gap={10} className="header-title">
             {narrow && <Button icon={<MenuOutlined />} aria-label="Mở menu" onClick={() => setMenuOpen(true)} />}
+            <FileTextFilled className="project-icon" />
             <Flex vertical className="header-text">
               <Typography.Text strong ellipsis className="project-name">
                 {input.info.projectName.trim() || UNNAMED_PROJECT}

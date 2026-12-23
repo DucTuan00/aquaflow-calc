@@ -1,5 +1,5 @@
 // C.0 Tổng quan: thông tin công trình, chỉ tiêu chính theo Cấp / Thoát và cảnh báo.
-import { ArrowRightOutlined } from '@ant-design/icons';
+import { ArrowRightOutlined, BankFilled, BarChartOutlined, EditFilled, WarningFilled } from '@ant-design/icons';
 import { Button, Card, Flex, Input, List, Tag, Typography } from 'antd';
 import type { Calculation } from '../../engine/calculations';
 import { formatValue } from '../../engine/rows';
@@ -11,7 +11,9 @@ import { FieldError, FieldInput } from '../input-panel/ValueEditor';
 import { pageTitle } from '../layout/pageTitles';
 import { changedDefaults, editedPaths, RestoreButton } from '../result-panel/SheetFrame';
 import { collectWarnings, type Warning } from '../result-panel/warnings';
+import { DropIcon, WaveIcon } from '../simple/graphics';
 import { missingItems } from '../simple/missing';
+import { CardTitle, Panel, type Tone } from '../simple/Panel';
 import { advancedRows } from './simpleView';
 
 const INFO_FIELDS = [
@@ -20,9 +22,9 @@ const INFO_FIELDS = [
   ['floorHeight', 'Chiều cao tầng', 'm'],
 ] as const;
 
-const GROUPS: [title: string, sheets: SheetId[]][] = [
-  ['Cấp nước', ['c1', 'c2', 'c3', 'c4']],
-  ['Thoát nước', ['c5', 'c6', 'c7', 'c8']],
+const GROUPS: [title: string, sheets: SheetId[], tone: Tone, icon: JSX.Element][] = [
+  ['Cấp nước', ['c1', 'c2', 'c3', 'c4'], 'blue', <DropIcon />],
+  ['Thoát nước', ['c5', 'c6', 'c7', 'c8'], 'green', <WaveIcon />],
 ];
 
 const WARNING_TAG: Record<Warning['level'], { color: string; text: string }> = {
@@ -99,48 +101,42 @@ export function OverviewPage() {
 
   return (
     <Flex vertical gap={16} className="simple-page">
-      <div>
-        <Flex align="center" gap={8}>
-          <span className="page-code">C.0</span>
-          <Typography.Title level={3} className="page-title">
-            Tổng quan
-          </Typography.Title>
-        </Flex>
-        <Typography.Text type="secondary">Thông tin công trình và các kết quả chính.</Typography.Text>
-      </div>
-
-      <Card size="small" title="Thông tin công trình">
-        <div className="field-row">
-          <div className="field field-wide">
-            <div className="field-label">Tên dự án</div>
-            <Input aria-label="Tên dự án" value={input.info.projectName} placeholder="Nhập tên dự án" onChange={(e) => setValue('info.projectName', e.target.value)} />
-          </div>
-          {INFO_FIELDS.map(([key, label, unit]) => (
-            <div key={key} className="field" data-row={`path:info.${key}`}>
-              <div className="field-label">{label}</div>
-              <FieldInput path={`info.${key}`} label={label} unit={unit} missing />
-              {input.info[key] !== null && <FieldError path={`info.${key}`} />}
+      <Panel icon={<EditFilled />} title="Nhập liệu" subtitle="Thông tin công trình và các kết quả chính.">
+        <Card size="small" className="input-card" title={<CardTitle icon={<BankFilled />}>Thông tin công trình</CardTitle>}>
+          <div className="field-row">
+            <div className="field field-wide">
+              <div className="field-label">Tên dự án</div>
+              <Input aria-label="Tên dự án" value={input.info.projectName} placeholder="Nhập tên dự án" onChange={(e) => setValue('info.projectName', e.target.value)} />
             </div>
-          ))}
-        </div>
-        <Typography.Text type="secondary" className="card-note">
-          Số tầng và chiều cao tầng dùng để vẽ sơ đồ.
-        </Typography.Text>
-      </Card>
-
-      {GROUPS.map(([title, sheets]) => (
-        <Card key={title} size="small" title={title}>
-          <div className="kpi-grid">
-            {kpis
-              .filter((kpi) => sheets.includes(kpi.sheet))
-              .map((kpi) => (
-                <KpiTile key={kpi.label} kpi={kpi} />
-              ))}
+            {INFO_FIELDS.map(([key, label, unit]) => (
+              <div key={key} className="field" data-row={`path:info.${key}`}>
+                <div className="field-label">{label}</div>
+                <FieldInput path={`info.${key}`} label={label} unit={unit} missing />
+                {input.info[key] !== null && <FieldError path={`info.${key}`} />}
+              </div>
+            ))}
           </div>
+          <Typography.Text type="secondary" className="card-note">
+            Số tầng và chiều cao tầng dùng để vẽ sơ đồ.
+          </Typography.Text>
         </Card>
-      ))}
+      </Panel>
 
-      <Card size="small" title={`Cảnh báo (${warnings.length})`}>
+      <Panel tone="green" icon={<BarChartOutlined />} title="Kết quả" subtitle="Chỉ tiêu chính, bấm vào để tới ô tương ứng">
+        {GROUPS.map(([title, sheets, tone, icon]) => (
+          <Card key={title} size="small" className={`result-card tone-${tone}`} title={<CardTitle icon={icon}>{title}</CardTitle>}>
+            <div className="kpi-grid">
+              {kpis
+                .filter((kpi) => sheets.includes(kpi.sheet))
+                .map((kpi) => (
+                  <KpiTile key={kpi.label} kpi={kpi} />
+                ))}
+            </div>
+          </Card>
+        ))}
+      </Panel>
+
+      <Card size="small" className="input-card" title={<CardTitle icon={<WarningFilled />}>{`Cảnh báo (${warnings.length})`}</CardTitle>}>
         <List<Warning>
           size="small"
           className="warning-list"

@@ -11,6 +11,8 @@ import { DrainGroupDrawer } from '../input-panel/DrainGroupDrawer';
 import { CellView } from '../result-panel/CellView';
 import { LineTable } from '../result-panel/LineTable';
 import { StatusTag } from '../result-panel/StatusTag';
+import { DropIcon } from '../simple/graphics';
+import { CardTitle } from '../simple/Panel';
 import { MissingList, Verdict } from '../simple/results';
 import { SimpleField } from '../simple/SimpleField';
 import { SimpleFrame } from '../simple/SimpleFrame';
@@ -104,7 +106,8 @@ export function DrainagePage() {
       <MissingList sheet="c5" />
       <Card
         size="small"
-        title="Các trục thoát"
+        className="input-card"
+        title={<CardTitle icon={<DropIcon />}>Các trục thoát</CardTitle>}
         extra={
           <Dropdown
             trigger={['click']}

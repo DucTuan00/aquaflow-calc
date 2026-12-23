@@ -1,5 +1,6 @@
 // C.0 Database: các bảng tra đang dùng, chỉ xem.
-import { Card, Descriptions, Flex, Table, Tabs, Typography } from 'antd';
+import { DatabaseFilled } from '@ant-design/icons';
+import { Descriptions, Table, Tabs } from 'antd';
 import {
   A_BY_RATE,
   BETA_MAX,
@@ -16,6 +17,7 @@ import {
 } from '../../engine/lookupTables';
 import { DRAIN_FIXTURE_LABELS, FIXTURE_LABELS } from '../../constants/defaults';
 import type { DrainFixture, Fixture } from '../../types/waterSystem';
+import { Panel } from '../simple/Panel';
 
 const number = (value: number | string | null) => (value === null ? '—' : value.toLocaleString('vi-VN', { maximumFractionDigits: 6 }));
 
@@ -53,23 +55,20 @@ export function DatabasePage() {
   ];
 
   return (
-    <Flex vertical gap={12}>
-      <Typography.Title level={4} style={{ margin: 0 }}>
-        C.0 Database (chỉ xem)
-      </Typography.Title>
-      <Descriptions
-        size="small"
-        bordered
-        column={{ xs: 1, md: 3 }}
-        items={[
-          { key: 'version', label: 'Phiên bản', children: DATABASE_META.version },
-          { key: 'source', label: 'Nguồn', children: DATABASE_META.source },
-          { key: 'date', label: 'Ngày cập nhật', children: new Date(DATABASE_META.updatedAt).toLocaleDateString('vi-VN') },
-        ]}
-      />
-      <Card size="small">
+    <div className="simple-page">
+      <Panel icon={<DatabaseFilled />} title="C.0 Database" subtitle="Các bảng tra đang dùng (chỉ xem).">
+        <Descriptions
+          size="small"
+          bordered
+          column={{ xs: 1, md: 3 }}
+          items={[
+            { key: 'version', label: 'Phiên bản', children: DATABASE_META.version },
+            { key: 'source', label: 'Nguồn', children: DATABASE_META.source },
+            { key: 'date', label: 'Ngày cập nhật', children: new Date(DATABASE_META.updatedAt).toLocaleDateString('vi-VN') },
+          ]}
+        />
         <Tabs items={tabs.map(([key, label, columns, rows]) => ({ key, label, children: <Lookup columns={columns} rows={rows} /> }))} />
-      </Card>
-    </Flex>
+      </Panel>
+    </div>
   );
 }

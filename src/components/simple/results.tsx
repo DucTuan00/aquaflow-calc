@@ -7,7 +7,9 @@ import { useNavigation } from '../../state/navigation';
 import { useProject } from '../../state/ProjectContext';
 import type { CalcRow, SheetId } from '../../types/waterSystem';
 import { StatusTag } from '../result-panel/StatusTag';
+import { DropIcon } from './graphics';
 import { type MissingItem, missingItems } from './missing';
+import { CardTitle, type Tone } from './Panel';
 
 const SHOWN = 5;
 
@@ -83,10 +85,18 @@ export function MissingList({ sheet }: MissingListProps) {
   );
 }
 
-export function ResultCard({ title, extra, children }: { title: string; extra?: ReactNode; children: ReactNode }) {
+interface ResultCardProps {
+  title: string;
+  tone?: Tone;
+  icon?: ReactNode;
+  extra?: ReactNode;
+  children: ReactNode;
+}
+
+export function ResultCard({ title, tone = 'blue', icon = <DropIcon />, extra, children }: ResultCardProps) {
   return (
-    <Card size="small" title={title} extra={extra} className="result-card">
-      <Flex vertical gap={10}>
+    <Card size="small" title={<CardTitle icon={icon}>{title}</CardTitle>} extra={extra} className={`result-card tone-${tone}`}>
+      <Flex vertical gap={4}>
         {children}
       </Flex>
     </Card>

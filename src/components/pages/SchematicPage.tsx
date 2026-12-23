@@ -1,4 +1,5 @@
 // Sơ đồ nguyên lý theo dữ liệu dự án đang mở: hai bản vẽ riêng cho cấp nước và thoát nước.
+import { ApartmentOutlined } from '@ant-design/icons';
 import { Button, Card, Empty, Flex, Segmented, Typography } from 'antd';
 import { useMemo, useState } from 'react';
 import { useNavigation } from '../../state/navigation';
@@ -31,6 +32,9 @@ export function SchematicPage() {
 
   const title = (
     <Flex align="center" gap={12} wrap>
+      <span className="panel-icon small" aria-hidden="true">
+        <ApartmentOutlined />
+      </span>
       <Typography.Title level={4} className="page-title">
         Sơ đồ nguyên lý
       </Typography.Title>
