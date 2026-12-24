@@ -14,13 +14,11 @@ export const DRAWER_PATHS: RegExp[] = [
   /^storm\.areas\.\d+\.(name|sourceId|multiplier|devices(\..*)?)$/,
 ];
 
-/** Một đoạn ống ở phần Nhập của C.3: `inside` hoặc cặp `outside`/`wall` tùy cách nhập. */
+/** Một đoạn ống ở phần Nhập của C.3: DN, đường kính trong và chiều dài. */
 export interface PipeCells {
   name: string;
   dn: string;
   inside: string;
-  outside: string;
-  wall: string;
   length: string;
 }
 
@@ -39,8 +37,8 @@ export const PUMP_GROUPS: PumpGroup[] = [
       ['E35', 'Chiều cao đẩy'],
     ],
     pipes: [
-      { name: 'Ống đẩy', dn: 'E21', inside: 'E22', outside: 'G22', wall: 'H22', length: 'E26' },
-      { name: 'Ống hút', dn: 'E28', inside: 'E29', outside: 'G29', wall: 'H29', length: 'E33' },
+      { name: 'Ống đẩy', dn: 'E21', inside: 'E22', length: 'E26' },
+      { name: 'Ống hút', dn: 'E28', inside: 'E29', length: 'E33' },
     ],
   },
   {
@@ -50,8 +48,8 @@ export const PUMP_GROUPS: PumpGroup[] = [
       ['E65', 'Chiều cao đẩy'],
     ],
     pipes: [
-      { name: 'Ống đẩy', dn: 'E51', inside: 'E52', outside: 'G52', wall: 'H52', length: 'E56' },
-      { name: 'Ống hút', dn: 'E58', inside: 'E59', outside: 'G59', wall: 'H59', length: 'E63' },
+      { name: 'Ống đẩy', dn: 'E51', inside: 'E52', length: 'E56' },
+      { name: 'Ống hút', dn: 'E58', inside: 'E59', length: 'E63' },
     ],
   },
 ];
@@ -59,7 +57,7 @@ export const PUMP_GROUPS: PumpGroup[] = [
 const PUMP_CELLS = new Set(
   PUMP_GROUPS.flatMap((group) => [
     ...group.fields.map(([cell]) => cell),
-    ...group.pipes.flatMap((pipe) => [pipe.dn, pipe.inside, pipe.outside, pipe.wall, pipe.length]),
+    ...group.pipes.flatMap((pipe) => [pipe.dn, pipe.inside, pipe.length]),
   ]),
 );
 

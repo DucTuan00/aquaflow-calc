@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { FIXTURE_LABELS, SCHEMA_VERSION } from '../constants/defaults';
 import type { ProjectInput, ValidationIssue } from '../types/waterSystem';
 import { DRAIN_SIZE_TO_UPVC, METER_OPTIONS, PPR_PN_OPTIONS, pprPipes, stormCapacity } from './lookupTables';
+import { normalize } from './excelMath';
 
 type NumberKind = 'int' | 'nonneg' | 'positive' | 'count' | 'positiveInt';
 
@@ -31,10 +32,7 @@ function buildSchema(rules: boolean) {
   const pipe = z.object({
     material: text,
     nominal: num('positive'),
-    insideMode: z.enum(['direct', 'wall']),
     inside: num('positive'),
-    outside: num('positive'),
-    wall: num('positive'),
     c: num('positive'),
     length: num('positive'),
   });
@@ -370,17 +368,6 @@ function crossIssues(project: ProjectInput): ValidationIssue[] {
   if (p1 !== null && p2 !== null && p1 <= p2) {
     add('pump.vessel.p1', 'P1 phải lớn hơn P2|Tăng P1 hoặc giảm P2');
   }
-  for (const [path, segment] of [
-    ['pump.transfer.discharge', pump.transfer.discharge],
-    ['pump.transfer.suction', pump.transfer.suction],
-    ['pump.booster.discharge', pump.booster.discharge],
-    ['pump.booster.suction', pump.booster.suction],
-  ] as const) {
-    const { insideMode, outside, wall } = segment;
-    if (insideMode === 'wall' && outside !== null && wall !== null && outside - wall * 2 <= 0) {
-      add(`${path}.wall`, 'Bề dày quá lớn so với đường kính ngoài|Giảm bề dày hoặc tăng đường kính ngoài');
-    }
-  }
   if (tank.inlet.outside !== null && tank.inlet.wall !== null && tank.inlet.outside - tank.inlet.wall * 2 <= 0) {
     add('tank.inlet.wall', 'Bề dày quá lớn so với đường kính ngoài|Giảm bề dày hoặc tăng đường kính ngoài');
   }
@@ -463,22 +450,44 @@ export function validateProject(project: ProjectInput): ValidationIssue[] {
 }
 
 /**
- * Chuyển dữ liệu đã lưu ở bản 2 sang bản 3 trên một bản sao; bản khác giữ nguyên để bước kiểm tra
- * cấu trúc quyết định. Các trường đã bỏ (W1, phục hồi nước chữa cháy, cờ "không cộng") được zod loại.
+ * Chuyển dữ liệu đã lưu ở bản 2 hoặc bản 3 sang bản 4 trên một bản sao; bản khác giữ nguyên để
+ * bước kiểm tra cấu trúc quyết định. Các trường đã bỏ được zod loại.
  */
 function upgradeStored(data: unknown): unknown {
-  if ((data as { schemaVersion?: unknown } | null)?.schemaVersion !== 2) return data;
+  const version = (data as { schemaVersion?: unknown } | null)?.schemaVersion;
+  if (version !== 2 && version !== 3) return data;
+  type OldPipe = { insideMode?: unknown; inside?: number | null; outside?: number | null; wall?: number | null };
   const next = structuredClone(data) as {
     schemaVersion: number;
+    pump?: {
+      transfer?: { discharge?: OldPipe; suction?: OldPipe };
+      booster?: { discharge?: OldPipe; suction?: OldPipe };
+    };
     drainage?: { groups?: { id?: unknown; items?: { fixture?: unknown; countSource?: unknown; manualCount?: unknown }[] }[] };
   };
   next.schemaVersion = SCHEMA_VERSION;
-  // Bản 2 không cộng tiểu vào trục gom xí và để số lượng nhập tay bằng 0; nay lấy từ dòng tổng C.4.
-  const items = next.drainage?.groups?.find((group) => group?.id === 'xi-gom')?.items ?? [];
-  for (const item of items) {
-    if (item?.fixture === 'urinal' && item.countSource === null && (item.manualCount === 0 || item.manualCount === null)) {
-      item.countSource = 'TOTAL';
-      item.manualCount = null;
+  if (version === 2) {
+    // Bản 2 không cộng tiểu vào trục gom xí và để số lượng nhập tay bằng 0; nay lấy từ dòng tổng C.4.
+    const items = next.drainage?.groups?.find((group) => group?.id === 'xi-gom')?.items ?? [];
+    for (const item of items) {
+      if (item?.fixture === 'urinal' && item.countSource === null && (item.manualCount === 0 || item.manualCount === null)) {
+        item.countSource = 'TOTAL';
+        item.manualCount = null;
+      }
+    }
+  }
+  // Bản 2 và 3 cho phép tính đường kính trong từ đường kính ngoài và bề dày; bản 4 nhập trực tiếp.
+  const pipes = [
+    next.pump?.transfer?.discharge,
+    next.pump?.transfer?.suction,
+    next.pump?.booster?.discharge,
+    next.pump?.booster?.suction,
+  ];
+  for (const pipe of pipes) {
+    if (pipe && pipe.insideMode === 'wall' && (pipe.inside === null || pipe.inside === undefined)) {
+      if (typeof pipe.outside === 'number' && typeof pipe.wall === 'number') {
+        pipe.inside = normalize(pipe.outside - pipe.wall * 2);
+      }
     }
   }
   return next;
@@ -486,8 +495,8 @@ function upgradeStored(data: unknown): unknown {
 
 /**
  * Kiểm tra cấu trúc dữ liệu đọc từ bộ nhớ trình duyệt. Ô trống hoặc giá trị ngoài miền vẫn hợp lệ
- * (đó là phần người dùng đang nhập dở). Dữ liệu bản 2 được chuyển sang bản 3; trả null nếu sai cấu
- * trúc hoặc thuộc phiên bản khác.
+ * (đó là phần người dùng đang nhập dở). Dữ liệu bản 2 và 3 được chuyển sang bản 4; trả null nếu sai
+ * cấu trúc hoặc thuộc phiên bản khác.
  */
 export function parseStoredProject(data: unknown): ProjectInput | null {
   const result = STRUCTURE_SCHEMA.safeParse(upgradeStored(data));

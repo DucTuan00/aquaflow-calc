@@ -12,11 +12,12 @@ import type {
   RouteComponent,
   RouteType,
   StormArea,
+  StormAreaKind,
   StormDevice,
   WaterArea,
 } from '../types/waterSystem';
 
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 export const FIXTURES: readonly Fixture[] = ['lavabo', 'shower', 'bath', 'sink', 'urinal', 'toilet', 'tap', 'washer'];
 
@@ -121,17 +122,10 @@ function build(sample: boolean): ProjectInput {
   const stack = (dn: number): StormDevice => ({ type: 'stack', dn, slope: 1 });
   const horizontal = (dn: number): StormDevice => ({ type: 'horizontal', dn, slope: 1 });
 
-  const pipe = (
-    nominal: number,
-    length: number,
-    size: { inside: number } | { outside: number; wall: number },
-  ): PipeSegment => ({
+  const pipe = (nominal: number, length: number, inside: number): PipeSegment => ({
     material: 'SUS 304',
     nominal: own(nominal),
-    insideMode: 'inside' in size ? 'direct' : 'wall',
-    inside: 'inside' in size ? own(size.inside) : null,
-    outside: 'outside' in size ? own(size.outside) : null,
-    wall: 'wall' in size ? own(size.wall) : null,
+    inside: own(inside),
     c: 140,
     length: own(length),
   });
@@ -180,8 +174,8 @@ function build(sample: boolean): ProjectInput {
         running: own(1),
         standby: 1,
         flowOverride: null,
-        discharge: pipe(80, 100, { inside: 82.8 }),
-        suction: pipe(100, 10, { inside: 108.2 }),
+        discharge: pipe(80, 100, 82.8),
+        suction: pipe(100, 10, 108.2),
         staticHead: own(78),
         localLossRatio: 0.3,
         freeHead: 2,
@@ -192,8 +186,8 @@ function build(sample: boolean): ProjectInput {
         sourceRouteId: 'c1',
         pumpCount: 2,
         flowOverride: null,
-        discharge: pipe(50, 15, { outside: 60.3, wall: 3.91 }),
-        suction: pipe(65, 20, { outside: 73, wall: 5.16 }),
+        discharge: pipe(50, 15, 52.48),
+        suction: pipe(65, 20, 62.68),
         staticHead: own(0),
         localLossRatio: 1,
         freeHead: 15,
@@ -241,22 +235,22 @@ function build(sample: boolean): ProjectInput {
       q5: 484.6,
       areas: [
         stormArea('mai-phang', 'Mái phẳng kỹ thuật', {
-          planArea: own(110), wallArea: own(0), devices: [stack(110), funnel(150)],
+          planArea: own(110), wallArea: own(0), devices: defaultStormDevices('roof'),
         }),
         stormArea('mai-nghieng', 'Mái nghiêng bên ngoài', {
-          planArea: own(152), wallArea: own(525), devices: [funnel(100), stack(110)],
+          planArea: own(152), wallArea: own(525), devices: defaultStormDevices('roof'),
         }),
         stormArea('logia', 'Lô gia', {
-          kind: 'loggia', planArea: own(3.2), wallArea: own(18), devices: [funnel(65), stack(75)],
+          kind: 'loggia', planArea: own(3.2), wallArea: own(18), devices: defaultStormDevices('loggia'),
         }),
         stormArea('truc-logia', 'Trục thoát Lô gia 1', {
-          kind: 'trunk', sourceId: 'logia', multiplier: own(16), devices: [stack(110)],
+          kind: 'trunk', sourceId: 'logia', multiplier: own(16), devices: defaultStormDevices('trunk'),
         }),
         stormArea('giai-nhiet', 'Hốc kỹ thuật giàn nóng', {
-          kind: 'condenser', planArea: own(4.6), wallArea: own(5), devices: [funnel(50), stack(60)],
+          kind: 'condenser', planArea: own(4.6), wallArea: own(5), devices: defaultStormDevices('condenser'),
         }),
       ],
-      roofTotalDevices: [funnel(100), stack(110), funnel(150), horizontal(150), horizontal(200), horizontal(250)],
+      roofTotalDevices: [stack(100), funnel(150), horizontal(150), horizontal(200), horizontal(250)],
     },
     septic: { inflowRatio: 0.6, waterHeight: own(2.6), surfaceOverride: null },
     grease: {
@@ -336,6 +330,28 @@ export function newDrainGroup(type: DrainGroupType): DrainGroup {
   };
 }
 
+export function defaultStormDevices(kind: StormAreaKind): StormDevice[] {
+  switch (kind) {
+    case 'roof':
+      return [
+        { type: 'stack', dn: 100, slope: 1 },
+        { type: 'funnel', dn: 150, slope: 1 },
+      ];
+    case 'loggia':
+      return [
+        { type: 'stack', dn: 60, slope: 1 },
+        { type: 'funnel', dn: 50, slope: 1 },
+      ];
+    case 'trunk':
+      return [{ type: 'stack', dn: 100, slope: 1 }];
+    case 'condenser':
+      return [
+        { type: 'funnel', dn: 50, slope: 1 },
+        { type: 'stack', dn: 60, slope: 1 },
+      ];
+  }
+}
+
 export function newStormArea(kind: StormArea['kind']): StormArea {
   return {
     id: newId(),
@@ -346,7 +362,7 @@ export function newStormArea(kind: StormArea['kind']): StormArea {
     factorK: 2,
     sourceId: null,
     multiplier: null,
-    devices: [],
+    devices: defaultStormDevices(kind),
   };
 }
 

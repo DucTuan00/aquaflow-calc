@@ -62,11 +62,7 @@ export interface TankInput {
 export interface PipeSegment {
   material: string;
   nominal: NumberInput;
-  /** 'direct': nhập đường kính trong; 'wall': tính từ đường kính ngoài và bề dày. */
-  insideMode: 'direct' | 'wall';
   inside: NumberInput;
-  outside: NumberInput;
-  wall: NumberInput;
   c: NumberInput;
   length: NumberInput;
 }
@@ -215,7 +211,7 @@ export interface GreaseInput {
 }
 
 export interface ProjectInput {
-  schemaVersion: 3;
+  schemaVersion: 4;
   info: ProjectInfo;
   water: WaterInput;
   tank: TankInput;

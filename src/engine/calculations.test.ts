@@ -76,11 +76,22 @@ describe('dự án mẫu', () => {
 
   it('C.6, C.7, C.8', () => {
     expectCells(result, 'c6', {
-      H9: 42.35404, N9: 4, O9: 3, P9: 2, E11: 9.2, H12: 14.266623999999998, M12: 1, E14: 6.266666666666667,
+      H9: 42.35404, T9: 3, P9: 2, T7: 1, E11: 9.2, I11: 1, K11: 1, H12: 14.266623999999998, T12: 1, E14: 6.266666666666667,
       I14: 1, K14: 1, H14: 0.6073653333333333,
     });
     expectCells(result, 'c7', { D6: 128.5758144, D7: 101, D8: 39 });
     expectCells(result, 'c8', { D6: 222.4, D5: 12, D10: 5 });
+  });
+
+  it('đổi đường kính ống đứng mái sang DN200 tự cập nhật lưu lượng tải và công thức Excel', () => {
+    const changed = run((p) => {
+      p.storm.roofTotalDevices = p.storm.roofTotalDevices.map((d) =>
+        d.type === 'stack' ? { ...d, dn: 200 } : d,
+      );
+    });
+    const dn200Row = changed.sheets.c6.rows.find((row) => row.cell === 'U9');
+    expect(dn200Row).toMatchObject({ value: 1, excel: 'ROUNDUP(H9/$AF$10,0)' });
+    expect(dn200Row?.formula).toContain('80');
   });
 
   it('ống ngang của tổng mái được tính dù workbook để cột ẩn', () => {

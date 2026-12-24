@@ -1,12 +1,13 @@
-// C.6: mỗi khu vực một dòng (diện tích, lưu lượng, thiết bị); loại và thiết bị sửa trong drawer.
+// C.6: mỗi khu vực một dòng (diện tích, lưu lượng, ống & phễu cần có); loại và thiết bị sửa trong drawer.
 import { DeleteOutlined, EditOutlined, EllipsisOutlined, PlusOutlined } from '@ant-design/icons';
-import { App, Button, Card, Dropdown, Space } from 'antd';
+import { App, Button, Card, Dropdown, Flex, Select, Space } from 'antd';
 import { useState } from 'react';
 import { newStormArea } from '../../constants/defaults';
+import { STORM_DN_OPTIONS, stormCapacity } from '../../engine/lookupTables';
 import { formatValue } from '../../engine/rows';
 import { DEVICE_LABELS, type StormAreaRows } from '../../engine/sheets/c6Storm';
 import { useProject } from '../../state/ProjectContext';
-import type { CalcRow, SheetLine, StormAreaKind } from '../../types/waterSystem';
+import type { CalcRow, SheetLine, StormAreaKind, StormDevice } from '../../types/waterSystem';
 import { FieldTable } from '../input-panel/FieldTable';
 import { ROOF_TOTAL, STORM_KIND_LABELS, StormDrawer } from '../input-panel/StormDrawer';
 import { FieldError } from '../input-panel/ValueEditor';
@@ -19,19 +20,19 @@ import { SimpleField } from '../simple/SimpleField';
 import { SimpleFrame } from '../simple/SimpleFrame';
 import { advancedRows } from './simpleView';
 
-/** "1 phễu thu DN150 · 1 ống đứng DN110". */
+/** Danh sách kết quả: "1 ống đứng DN100", "1 phễu thu DN150". */
 function Devices({ area }: { area: StormAreaRows | undefined }) {
   if (!area || area.devices.length === 0) return <span className="route-summary">Chưa chọn thiết bị</span>;
   return (
-    <span className="route-summary">
-      {area.devices.map(({ device, count }, index) => (
-        <span key={count.key} data-row={count.key}>
-          {index > 0 && ' · '}
-          {count.value === null ? '—' : formatValue(count.value, 0)} {DEVICE_LABELS[device.type].toLowerCase()} DN{device.dn}
-          {device.type === 'horizontal' && ` dốc ${device.slope}%`}
+    <div className="storm-devices">
+      {area.devices.map(({ device, count }) => (
+        <span key={count.key} data-row={count.key} className="storm-device-chip">
+          <strong>{count.value === null ? '—' : formatValue(count.value, 0)}</strong>{' '}
+          {DEVICE_LABELS[device.type].toLowerCase()} DN{device.dn}
+          {device.type === 'horizontal' && ` (${device.slope}%)`}
         </span>
       ))}
-    </span>
+    </div>
   );
 }
 
@@ -43,6 +44,68 @@ function Flow({ row }: { row: CalcRow }) {
         <strong>{row.value === null ? '—' : formatValue(row.value, 2)}</strong> l/s
       </span>
     </div>
+  );
+}
+
+function dnOptions(device: StormDevice) {
+  return STORM_DN_OPTIONS.flatMap((dn) => {
+    const cap = stormCapacity(device.type, dn, device.slope);
+    return cap === null ? [] : [{ value: dn, label: `DN${dn} (${formatValue(cap, cap % 1 === 0 ? 0 : 1)} l/s)` }];
+  });
+}
+
+/** Bộ chọn nhanh đường kính ống/phễu ngay trong Hiệu chỉnh chuyên sâu. */
+function DeviceSelectors({
+  devices,
+  path,
+  name,
+  onEdit,
+}: {
+  devices: StormDevice[];
+  path: string;
+  name: string;
+  onEdit: () => void;
+}) {
+  const { setValue } = useProject();
+  const updateAt = (index: number, next: Partial<StormDevice>) => {
+    const device = { ...devices[index], ...next };
+    setValue(
+      path,
+      devices.map((item, i) => (i === index ? device : item)),
+    );
+  };
+  return (
+    <Flex gap={8} wrap align="center">
+      {devices.map((device, index) => (
+        <Flex key={`${device.type}-${device.dn}-${device.slope}-${index}`} gap={4} align="center">
+          <span className="route-summary">{DEVICE_LABELS[device.type]}</span>
+          <Select
+            size="small"
+            aria-label={`${DEVICE_LABELS[device.type]} - ${name}`}
+            style={{ width: 145 }}
+            value={device.dn}
+            options={dnOptions(device)}
+            onChange={(dn) => updateAt(index, { dn })}
+          />
+          {device.type === 'horizontal' && (
+            <Select
+              size="small"
+              aria-label={`Độ dốc ${DEVICE_LABELS[device.type]} - ${name}`}
+              style={{ width: 76 }}
+              value={device.slope}
+              options={[
+                { value: 1, label: '1%' },
+                { value: 2, label: '2%' },
+              ]}
+              onChange={(slope) => updateAt(index, { slope })}
+            />
+          )}
+        </Flex>
+      ))}
+      <Button size="small" type="link" icon={<EditOutlined />} onClick={onEdit}>
+        Sửa
+      </Button>
+    </Flex>
   );
 }
 
@@ -85,7 +148,6 @@ export function StormPage() {
         <div className="route-main">
           <strong>{area.name}</strong>
           {area.kind === 'trunk' && <span className="route-summary">Gom từ {source?.name ?? '(chưa chọn khu vực)'}</span>}
-          <Devices area={results.find((item) => item.id === area.id)} />
         </div>
         <div>
           {C && (
@@ -100,6 +162,10 @@ export function StormPage() {
           <SimpleField row={ZZ ?? D} />
         </div>
         <Flow row={H} />
+        <div>
+          <span className="field-label">Ống &amp; phễu cần có</span>
+          <Devices area={results.find((item) => item.id === area.id)} />
+        </div>
         <Space.Compact className="route-actions">
           <Button size="small" icon={<EditOutlined />} aria-label={`Sửa khu vực ${area.name}`} onClick={() => setEditing(area.id)}>
             Sửa
@@ -119,7 +185,7 @@ export function StormPage() {
   };
 
   const q5 = hidden.find((row) => row.path === 'storm.q5');
-  const factorLines = sheet.lines.filter((line) => line.kind === 'item' && line.cells.G);
+  const advancedLines = sheet.lines.filter((line) => line.kind === 'item' || line.kind === 'total');
 
   return (
     <SimpleFrame
@@ -134,12 +200,44 @@ export function StormPage() {
             <FieldError path="storm.q5" />
           )}
           <LineTable
-            lines={factorLines}
+            lines={advancedLines}
             nameTitle="Khu vực"
-            nameWidth={260}
-            name={(line) => line.title}
+            nameWidth={220}
+            name={(line) => (line.kind === 'total' ? 'Tổng mái' : line.title)}
             emptyText="Chưa có khu vực thu nước"
-            columns={[{ title: 'Hệ số điều chỉnh k', width: 160, render: (line) => <CellView row={line.cells.G} compact plain /> }]}
+            columns={[
+              {
+                title: 'Hệ số điều chỉnh k',
+                width: 150,
+                render: (line) => (line.cells.G ? <CellView row={line.cells.G} compact plain /> : '—'),
+              },
+              {
+                title: 'Đường kính ống & phễu',
+                width: 420,
+                render: (line) => {
+                  if (line.id === ROOF_TOTAL) {
+                    return (
+                      <DeviceSelectors
+                        devices={input.storm.roofTotalDevices}
+                        path="storm.roofTotalDevices"
+                        name="Tổng mái"
+                        onEdit={() => setEditing(ROOF_TOTAL)}
+                      />
+                    );
+                  }
+                  const index = areas.findIndex((area) => area.id === line.id);
+                  if (index < 0) return null;
+                  return (
+                    <DeviceSelectors
+                      devices={areas[index].devices}
+                      path={`storm.areas.${index}.devices`}
+                      name={areas[index].name}
+                      onEdit={() => setEditing(areas[index].id)}
+                    />
+                  );
+                },
+              },
+            ]}
           />
         </>
       }
@@ -164,10 +262,11 @@ export function StormPage() {
         }
       >
         <div className="route-head storm-row">
-          <span>Khu vực và thiết bị</span>
+          <span>Khu vực</span>
           <span>Mặt bằng</span>
           <span>Tường / số tầng gom</span>
           <span>Lưu lượng</span>
+          <span>Ống &amp; phễu cần có</span>
           <span />
         </div>
         {sheet.lines.map((line) => {
@@ -183,11 +282,14 @@ export function StormPage() {
             <div key={line.row} className="route-row storm-row route-total">
               <div className="route-main">
                 <strong>Tổng mái</strong>
-                <Devices area={roofTotal ?? undefined} />
               </div>
               <span />
               <span />
               <Flow row={line.cells.H} />
+              <div>
+                <span className="field-label">Ống &amp; phễu cần có</span>
+                <Devices area={roofTotal ?? undefined} />
+              </div>
               <span className="route-actions">
                 <Button size="small" icon={<EditOutlined />} aria-label="Sửa thiết bị tổng mái" onClick={() => setEditing(ROOF_TOTAL)}>
                   Sửa

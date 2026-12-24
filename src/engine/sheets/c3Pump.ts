@@ -21,7 +21,7 @@ export function calculatePump(input: ProjectInput, context: Context, water: Wate
   const { transfer, booster, vessel } = input.pump;
   const at = sheet.single.bind(sheet);
 
-  /** Một đoạn ống: DN, vật liệu, đường kính trong (nhập trực tiếp hoặc từ DN ngoài và bề dày), c, L. */
+  /** Một đoạn ống: DN, vật liệu, đường kính trong nhập tay, c, L. */
   const segment = (
     pipe: PipeSegment,
     path: string,
@@ -32,31 +32,9 @@ export function calculatePump(input: ProjectInput, context: Context, water: Wate
       sheet.input({ cell: `E${rows.nominal}`, label: `Đường kính danh nghĩa ${title}`, symbol: 'DN', unit: 'mm', digits: 0, value: pipe.nominal, path: `${path}.nominal` }),
     );
     at(sheet.input({ cell: `${rows.material}`, label: `Vật liệu ${title}`, value: pipe.material, path: `${path}.material` }));
-    let inside: CalcRow;
-    if (pipe.insideMode === 'direct') {
-      inside = at(
-        sheet.input({ cell: `E${rows.inside}`, label: `Đường kính trong ${title}`, symbol: 'd', unit: 'mm', value: pipe.inside, path: `${path}.inside` }),
-      );
-    } else {
-      const outside = at(
-        sheet.input({ cell: `G${rows.inside}`, auxiliary: true, label: `Đường kính ngoài ${title}`, symbol: 'D', unit: 'mm', value: pipe.outside, path: `${path}.outside` }),
-      );
-      const wall = at(
-        sheet.input({ cell: `H${rows.inside}`, auxiliary: true, label: `Bề dày ${title}`, symbol: 'e', unit: 'mm', value: pipe.wall, path: `${path}.wall` }),
-      );
-      inside = at(
-        sheet.calc({
-          cell: `E${rows.inside}`,
-          label: `Đường kính trong ${title}`,
-          symbol: 'd',
-          unit: 'mm',
-          deps: { o: outside, w: wall },
-          compute: (v) => v.o - v.w * 2,
-          formula: '{o} − {w} × 2',
-          excel: () => `${pipe.outside}-${pipe.wall}*2`,
-        }),
-      );
-    }
+    const inside = at(
+      sheet.input({ cell: `E${rows.inside}`, label: `Đường kính trong ${title}`, symbol: 'd', unit: 'mm', value: pipe.inside, path: `${path}.inside` }),
+    );
     const c = at(
       sheet.input({ cell: `E${rows.c}`, label: `Hệ số nhám ${title}`, symbol: 'c', digits: 0, value: pipe.c, path: `${path}.c`, role: 'default' }),
     );

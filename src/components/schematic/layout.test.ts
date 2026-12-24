@@ -230,12 +230,39 @@ describe('bố cục sơ đồ', () => {
     expect(ports).toHaveLength(count * 4 + 1);
   });
 
-  it('nơi xả: bể đổ vào hố ga nước thải, mưa ra hố ga riêng; hố thu chỉ vẽ khi có hầm', () => {
+  it('nơi xả: bể đổ vào hố ga nước thải, mưa ra hố ga riêng; hố bơm thoát sàn hầm chỉ vẽ khi có hầm và bể đặt tại sàn hầm 1', () => {
     const texts = (basements: number) => textList(project(21, basements, 0), 'drainage');
     expect(texts(3)).toEqual(
-      expect.arrayContaining(['Bể tự hoại', 'Bể tách mỡ', 'Hố ga thoát nước thải', 'Hố ga thoát mưa', 'Bơm chìm: 1 LV + 1 DP', 'Thoát sàn hầm: chưa tính']),
+      expect.arrayContaining([
+        'Bể tự hoại',
+        'Bể tách mỡ',
+        'Hố ga thoát nước thải',
+        'Hố ga thoát mưa',
+        '2 hố bơm thoát sàn hầm',
+        'Mỗi hố: 2 bơm luân phiên',
+        'Bơm lên trần hầm 1 ra hạ tầng',
+      ]),
     );
-    expect(texts(0).filter((text) => /Hố thu|Bơm chìm|Thoát sàn/.test(text))).toEqual([]);
+    expect(texts(0).filter((text) => /hố bơm|luân phiên|Thoát sàn/.test(text))).toEqual([]);
+
+    // Khi có hầm: bể tự hoại và bể tách mỡ nằm trên sàn Hầm 1 (cao hơn sàn hầm sâu nhất).
+    const withBasement = drawingOf(project(21, 3, 0), 'drainage');
+    const b1Text = textsOf(withBasement).find((shape) => shape.text === 'Hầm 1')!;
+    const b3Text = textsOf(withBasement).find((shape) => shape.text === 'Hầm 3')!;
+    const septicBasement = textsOf(withBasement).find((shape) => shape.text === 'Bể tự hoại')!;
+    const greaseBasement = textsOf(withBasement).find((shape) => shape.text === 'Bể tách mỡ')!;
+    expect(septicBasement.y).toBeGreaterThan(b1Text.y);
+    expect(septicBasement.y).toBeLessThan(b3Text.y);
+    expect(greaseBasement.y).toBeGreaterThan(b1Text.y);
+    expect(greaseBasement.y).toBeLessThan(b3Text.y);
+
+    // Khi không có hầm: bể nằm dưới sàn Tầng 1.
+    const noBasement = drawingOf(project(21, 0, 0), 'drainage');
+    const t1Text = textsOf(noBasement).find((shape) => shape.text === 'Tầng 1')!;
+    const septicGround = textsOf(noBasement).find((shape) => shape.text === 'Bể tự hoại')!;
+    const greaseGround = textsOf(noBasement).find((shape) => shape.text === 'Bể tách mỡ')!;
+    expect(septicGround.y).toBeGreaterThan(t1Text.y);
+    expect(greaseGround.y).toBeGreaterThan(t1Text.y);
   });
 
   it('nhà từ 40 tầng: bể trung gian ở level 20, hai cụm bơm chuyển, phần C.3 chưa tính được ghi rõ', () => {

@@ -1,6 +1,6 @@
 // C.3: thông số cần nhập của bơm chuyển và bơm tăng áp; kết quả bể mái, bơm, bình tích áp.
 import { SettingFilled } from '@ant-design/icons';
-import { Card, Flex, Segmented, Typography } from 'antd';
+import { Card } from 'antd';
 import { formatValue } from '../../engine/rows';
 import { useProject } from '../../state/ProjectContext';
 import type { CalcRow } from '../../types/waterSystem';
@@ -11,52 +11,17 @@ import { SimpleField } from '../simple/SimpleField';
 import { SimpleFrame } from '../simple/SimpleFrame';
 import { type PipeCells, PUMP_GROUPS, simpleInputs } from './simpleView';
 
-const SEGMENTS = [
-  ['pump.transfer.discharge', 'Ống đẩy bơm chuyển'],
-  ['pump.transfer.suction', 'Ống hút bơm chuyển'],
-  ['pump.booster.discharge', 'Ống đẩy bơm tăng áp'],
-  ['pump.booster.suction', 'Ống hút bơm tăng áp'],
-] as const;
-
-/** Cách lấy đường kính trong của bốn đoạn ống. */
-function InsideModes() {
-  const { input, setValue } = useProject();
-  return (
-    <Flex gap={16} wrap>
-      {SEGMENTS.map(([path, label]) => {
-        const [, pump, segment] = path.split('.') as ['pump', 'transfer' | 'booster', 'discharge' | 'suction'];
-        return (
-          <Flex key={path} vertical gap={2}>
-            <Typography.Text type="secondary">{label}: đường kính trong</Typography.Text>
-            <Segmented
-              size="small"
-              value={input.pump[pump][segment].insideMode}
-              options={[
-                { value: 'direct', label: 'Nhập trực tiếp' },
-                { value: 'wall', label: 'Từ D ngoài và bề dày' },
-              ]}
-              onChange={(value) => setValue(`${path}.insideMode`, value)}
-            />
-          </Flex>
-        );
-      })}
-    </Flex>
-  );
-}
-
 const LOW_HEAD = 'Thấp hơn cột áp cần có';
 
 const PIPE_COLUMNS: [key: Exclude<keyof PipeCells, 'name'>, label: string][] = [
   ['dn', 'Cỡ DN'],
   ['inside', 'Đường kính trong'],
-  ['outside', 'Đường kính ngoài'],
-  ['wall', 'Bề dày'],
   ['length', 'Chiều dài'],
 ];
 
 /**
- * Hai dòng ống đẩy / ống hút: DN, đường kính trong (hoặc D ngoài và bề dày), chiều dài. Hai dòng
- * dùng cùng cột thì chỉ ghi nhãn một lần ở hàng tiêu đề.
+ * Hai dòng ống đẩy / ống hút: DN, đường kính trong, chiều dài. Hai dòng dùng cùng cột thì chỉ ghi
+ * nhãn một lần ở hàng tiêu đề.
  */
 function PipeGrid({ pipes }: { pipes: PipeCells[] }) {
   const { calculation } = useProject();
@@ -148,12 +113,7 @@ export function PumpPage() {
       purpose="Chọn bể nước mái, bơm đưa nước lên mái và bơm tăng áp."
       input={<Inputs />}
       result={<Results />}
-      advanced={
-        <>
-          <InsideModes />
-          <AdvancedTable sheet="c3" />
-        </>
-      }
+      advanced={<AdvancedTable sheet="c3" />}
     />
   );
 }

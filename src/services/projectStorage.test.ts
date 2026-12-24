@@ -119,16 +119,57 @@ describe('mở dự án đã lưu ở bản 2', () => {
   const urinal = (input: { drainage: { groups: { id: string; items: { fixture: string; countSource: string | null; manualCount: number | null }[] }[] } }, id: string) =>
     input.drainage.groups.find((group) => group.id === id)!.items.find((item) => item.fixture === 'urinal')!;
 
-  it('dự án mẫu bản 2 thành đúng dự án mẫu bản 3, không ghi đè khi chỉ mở', () => {
+  it('dự án mẫu bản 2 nâng cấp sang bản 4, không ghi đè khi chỉ mở', () => {
     expect(savedV2.schemaVersion).toBe(2);
     const { storage, data, raw } = storeV2();
-    expect(load(storage)).toEqual(createSampleProject());
+    const loaded = load(storage);
+    expect(loaded.schemaVersion).toBe(4);
+    expect(loaded.pump.booster.discharge.inside).toBe(52.48);
+    expect(loaded.pump.booster.suction.inside).toBe(62.68);
+    expect(loaded.pump.booster.discharge).not.toHaveProperty('insideMode');
+    expect(loaded.pump.booster.discharge).not.toHaveProperty('outside');
+    expect(loaded.pump.booster.discharge).not.toHaveProperty('wall');
+    // Giữ nguyên thiết bị mưa đã lưu ở bản cũ.
+    expect(loaded.storm).toEqual(savedV2.storm);
+    // Phần còn lại trùng dự án mẫu bản 4.
+    expect({ ...loaded, storm: createSampleProject().storm }).toEqual(createSampleProject());
     expect(storage.list()).toEqual([{ id: 'cu', name: 'Dự án mẫu', updatedAt: UPDATED }]);
     expect(data.get(projectKey('cu'))).toBe(raw);
 
-    storage.save('cu', load(storage));
-    expect(JSON.parse(data.get(projectKey('cu'))!).schemaVersion).toBe(3);
-    expect(load(storage)).toEqual(createSampleProject());
+    storage.save('cu', loaded);
+    expect(JSON.parse(data.get(projectKey('cu'))!).schemaVersion).toBe(4);
+    expect(load(storage)).toEqual(loaded);
+  });
+
+  it('nâng cấp bản 3 sang bản 4: tính đường kính trong từ D ngoài và bề dày khi insideMode là wall', () => {
+    const v3 = structuredClone(createSampleProject()) as unknown as Record<string, unknown>;
+    v3.schemaVersion = 3;
+    const pump = v3.pump as Record<string, Record<string, Record<string, unknown>>>;
+    pump.transfer.discharge = { ...pump.transfer.discharge, insideMode: 'direct', outside: null, wall: null };
+    pump.transfer.suction = { ...pump.transfer.suction, insideMode: 'direct', outside: null, wall: null };
+    pump.booster.discharge = { ...pump.booster.discharge, insideMode: 'wall', inside: null, outside: 60.3, wall: 3.91 };
+    pump.booster.suction = { ...pump.booster.suction, insideMode: 'wall', inside: null, outside: 73, wall: 5.16 };
+    const { store, data } = fakeStore();
+    data.set(projectKey('v3'), JSON.stringify({ schemaVersion: 3, updatedAt: UPDATED, input: v3 }));
+    const storage = new ProjectStorage(store);
+    const loaded = storage.load('v3');
+    expect(loaded.ok).toBe(true);
+    if (!loaded.ok) return;
+    expect(loaded.input.schemaVersion).toBe(4);
+    expect(loaded.input.pump.booster.discharge).toEqual({
+      material: 'SUS 304',
+      nominal: 50,
+      inside: 52.48,
+      c: 140,
+      length: 15,
+    });
+    expect(loaded.input.pump.booster.suction).toEqual({
+      material: 'SUS 304',
+      nominal: 65,
+      inside: 62.68,
+      c: 140,
+      length: 20,
+    });
   });
 
   it('giữ nguyên số liệu người dùng đã sửa, bỏ các trường không còn', () => {

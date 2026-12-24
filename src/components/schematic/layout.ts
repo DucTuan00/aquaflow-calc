@@ -1,7 +1,15 @@
 // Ghép các cụm thành hai bản vẽ cấp và thoát. Bề rộng theo số trục, chiều cao theo số tầng.
 import type { SchematicData } from '../../types/waterSystem';
 import { Canvas, type Drawing } from './canvas';
-import { DRAINAGE_ROOF_Y, drainageGeometry, drainageNotes, drawDrainage, DRAINAGE_UNDERGROUND } from './parts/drainage';
+import {
+  B1_HEIGHT,
+  DRAINAGE_ROOF_Y,
+  DRAINAGE_UNDERGROUND,
+  DRAINAGE_UNDERGROUND_BASEMENT,
+  drainageGeometry,
+  drainageNotes,
+  drawDrainage,
+} from './parts/drainage';
 import { type DrawingKind, DRAWINGS, drawFrame } from './parts/frame';
 import { buildLevels, drawBuilding } from './parts/floors';
 import { drawRisers, RISER_START, RISER_WIDTH, shortRiserName, type RiserColumn } from './parts/risers';
@@ -74,10 +82,11 @@ export function buildDrawing(data: SchematicData, kind: DrawingKind): Drawing {
     notes = supplyNotes(data, plan);
   } else {
     const geometry = drainageGeometry(data);
-    building = frame(DRAINAGE_ROOF_Y, geometry.right);
+    const tall = basements > 0 ? { level: basements, height: B1_HEIGHT } : undefined;
+    building = frame(DRAINAGE_ROOF_Y, geometry.right, tall);
     drawBuilding(canvas, data, building.levels, building.right);
     drawDrainage(canvas, data, building, geometry);
-    underground = DRAINAGE_UNDERGROUND;
+    underground = basements > 0 ? DRAINAGE_UNDERGROUND_BASEMENT : DRAINAGE_UNDERGROUND;
     notes = drainageNotes(data);
   }
 

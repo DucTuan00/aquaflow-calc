@@ -1,4 +1,4 @@
-// Thoát nước: trục đứng theo C.5, thông hơi, ống kiểm tra, thoát mưa, hố thu tầng hầm và nơi xả.
+// Thoát nước: trục đứng theo C.5, thông hơi, ống kiểm tra, thoát mưa, hố bơm thoát sàn hầm và nơi xả.
 import type { DrainDestination, SchematicData, SchematicStack } from '../../../types/waterSystem';
 import { COLORS, FONT, type Canvas } from '../canvas';
 import { wrapText } from '../svgUtils';
@@ -6,11 +6,14 @@ import { MISSING, show, type Building, type Level } from './shared';
 
 /** Sàn mái: chừa chỗ phía trên cho tên trục, ống vượt mái và ống mưa. */
 export const DRAINAGE_ROOF_Y = 124;
-/** Khoảng từ đáy công trình tới khung tên: ống xả ngang, bể xử lý và hố ga. */
+/** Khoảng từ đáy công trình tới khung tên khi không có tầng hầm. */
 export const DRAINAGE_UNDERGROUND = 232;
-/** Trục thoát đầu tiên, bên phải cột cao độ; có tầng hầm thì lùi thêm chỗ cho hố thu. */
+/** Chiều cao tầng hầm 1 khi có hầm để chứa bể tự hoại, bể tách mỡ và hố ga ngoài nhà. */
+export const B1_HEIGHT = 160;
+/** Khoảng từ đáy tầng hầm sâu nhất tới khung tên: 2 hố bơm thoát sàn hầm và ghi chú. */
+export const DRAINAGE_UNDERGROUND_BASEMENT = 104;
+/** Trục thoát đầu tiên, bên phải cột cao độ. */
 const START = 184;
-const START_WITH_SUMP = 250;
 const STACK_WIDTH = 112;
 const VENT_WIDTH = 108;
 const RAIN_WIDTH = 130;
@@ -18,9 +21,14 @@ const OUTLET_WIDTH = 126;
 const OUTLET_GAP = 10;
 const OUTLET_STEP = OUTLET_WIDTH + OUTLET_GAP;
 const MANHOLE_WIDTH = 200;
+const BASEMENT_MANHOLE_WIDTH = 180;
+const SUMP_BOX_WIDTH = 56;
+const SUMP_GAP = 12;
+const SUMP_WIDTH = SUMP_BOX_WIDTH * 2 + SUMP_GAP;
+const SUMP_HEIGHT = 20;
 const RAIN_BOX_WIDTH = 150;
 const BOX_HEIGHT = 52;
-/** Cao độ hàng bể xử lý và hàng hố ga, tính từ đáy công trình. */
+/** Cao độ hàng bể xử lý và hàng hố ga khi không có hầm, tính từ đáy công trình. */
 const TANK_ROW = 78;
 const MANHOLE_ROW = 156;
 /** Ống thông hơi vươn khỏi mái (vẽ tượng trưng cho 0,7 m). */
@@ -37,9 +45,11 @@ const INSPECTION_ABOVE = 5;
  * Thứ tự nơi xả từ trái sang. Trục đứng xếp theo đúng thứ tự này và ống xả ngang của nơi đứng sau
  * đi thấp hơn, nên không ống nào cắt ống đi nơi khác, dù người dùng khai trục theo thứ tự nào.
  */
-const OUTLET_ORDER: readonly DrainDestination[] = ['septic', 'sewer', 'grease'];
-/** Cao độ ống xả ngang của từng nơi xả, tính từ đáy công trình. */
-const RUN_OFFSET: Record<DrainDestination | 'rain', number> = { septic: 16, sewer: 32, grease: 48, rain: 64 };
+const OUTLET_ORDER: readonly DrainDestination[] = ['septic', 'grease', 'sewer'];
+/** Cao độ ống xả ngang của từng nơi xả khi không có hầm, tính từ đáy công trình. */
+const RUN_OFFSET: Record<DrainDestination | 'rain', number> = { septic: 16, grease: 32, sewer: 48, rain: 64 };
+/** Cao độ ống xả ngang gom dưới trần Hầm 1 (tính từ trần Hầm 1). */
+const B1_RUN_OFFSET: Record<DrainDestination, number> = { septic: 28, grease: 42, sewer: 56 };
 
 const shortStackName = (name: string) => {
   const short = name
@@ -55,30 +65,63 @@ const hasVentStack = (data: SchematicData) => data.floors! >= VENT_STACK_FROM;
 
 export interface DrainageGeometry {
   startX: number;
+  hasBasement: boolean;
   /** Nơi xả đang được dùng, theo thứ tự từ trái sang. */
   outlets: DrainDestination[];
   stacks: SchematicStack[];
   ventX: number;
   rainX: number;
+  /** Vị trí bể tự hoại và bể tách mỡ khi có tầng hầm. */
+  septicBoxX: number | null;
+  greaseBoxX: number | null;
   /** Hố ga thoát nước thải; null khi không có gì đổ vào. */
   manhole: { x: number; width: number } | null;
+  /** Vùng 2 hố bơm thoát sàn hầm; null khi không có tầng hầm. */
+  sumpX: number | null;
   rainBoxX: number;
   /** Mép phải của cả khu thoát nước. */
   right: number;
 }
 
 export function drainageGeometry(data: SchematicData): DrainageGeometry {
-  const startX = data.basements! > 0 ? START_WITH_SUMP : START;
+  const hasBasement = data.basements! > 0;
+  const startX = START;
   const stacks = [...data.stacks].sort((a, b) => OUTLET_ORDER.indexOf(a.destination) - OUTLET_ORDER.indexOf(b.destination));
   const outlets = OUTLET_ORDER.filter((outlet) => stacks.some((stack) => stack.destination === outlet));
+  const stackX = (index: number) => startX + index * STACK_WIDTH + 26;
   const ventX = startX + stacks.length * STACK_WIDTH + 14;
-  const rainX = ventX + (hasVentStack(data) ? VENT_WIDTH : 0) + 20;
-  const manhole =
-    outlets.length > 0 || data.basements! > 0 ? { x: startX, width: Math.max(outlets.length * OUTLET_STEP - OUTLET_GAP, MANHOLE_WIDTH) } : null;
-  // Hố ga mưa nằm ngay dưới ống mưa nếu được, không thì sát hố ga nước thải.
-  const rainBoxX = Math.max(manhole ? manhole.x + manhole.width + OUTLET_GAP : startX, rainX - RAIN_BOX_WIDTH / 2);
+
+  if (!hasBasement) {
+    const rainX = ventX + (hasVentStack(data) ? VENT_WIDTH : 0) + 20;
+    const manhole = outlets.length > 0 ? { x: startX, width: Math.max(outlets.length * OUTLET_STEP - OUTLET_GAP, MANHOLE_WIDTH) } : null;
+    // Hố ga mưa nằm ngay dưới ống mưa nếu được, không thì sát hố ga nước thải.
+    const rainBoxX = Math.max(manhole ? manhole.x + manhole.width + OUTLET_GAP : startX, rainX - RAIN_BOX_WIDTH / 2);
+    const right = Math.max(rainX + RAIN_WIDTH - 20, rainBoxX + RAIN_BOX_WIDTH);
+    return { startX, hasBasement, outlets, stacks, ventX, rainX, septicBoxX: null, greaseBoxX: null, manhole, sumpX: null, rainBoxX, right };
+  }
+
+  const hasSeptic = outlets.includes('septic');
+  const hasGrease = outlets.includes('grease');
+  const septicBoxX = hasSeptic ? startX : null;
+  const firstGreaseIndex = stacks.findIndex((stack) => stack.destination === 'grease');
+  const greaseBoxX =
+    hasGrease && firstGreaseIndex >= 0
+      ? Math.max(hasSeptic ? septicBoxX! + OUTLET_STEP : startX, stackX(firstGreaseIndex) - 26)
+      : null;
+
+  const lastTankRight = hasGrease
+    ? greaseBoxX! + OUTLET_WIDTH
+    : hasSeptic
+      ? septicBoxX! + OUTLET_WIDTH
+      : startX - OUTLET_GAP;
+  const lastStackX = stacks.length > 0 ? stackX(stacks.length - 1) : startX - 24;
+  const manholeX = Math.max(lastTankRight + OUTLET_GAP, lastStackX + 24);
+  const manhole = { x: manholeX, width: BASEMENT_MANHOLE_WIDTH };
+  const sumpX = manhole.x + manhole.width + 20;
+  const rainX = Math.max(ventX + (hasVentStack(data) ? VENT_WIDTH : 0) + 20, sumpX + SUMP_WIDTH + 20 + RAIN_BOX_WIDTH / 2);
+  const rainBoxX = Math.max(sumpX + SUMP_WIDTH + 20, rainX - RAIN_BOX_WIDTH / 2);
   const right = Math.max(rainX + RAIN_WIDTH - 20, rainBoxX + RAIN_BOX_WIDTH);
-  return { startX, outlets, stacks, ventX, rainX, manhole, rainBoxX, right };
+  return { startX, hasBasement, outlets, stacks, ventX, rainX, septicBoxX, greaseBoxX, manhole, sumpX, rainBoxX, right };
 }
 
 export function drainageNotes(data: SchematicData): string[] {
@@ -133,17 +176,30 @@ function drawVentStack(canvas: Canvas, data: SchematicData, above: Level[], roof
   canvas.text(ventX + 9, roofY - 5, 'Vượt mái 0,7 m', { size: FONT.small });
 }
 
-/** Hố thu ở tầng hầm thấp nhất, bơm chìm đẩy riêng ra hố ga thoát nước thải. */
-function drawSump(canvas: Canvas, building: Building, manholeX: number) {
-  const { levels, baseY } = building;
-  const bottom = levels[levels.length - 1].bottom;
-  canvas.rect(186, bottom - 16, 48, 16, COLORS.waste, COLORS.wall);
-  for (const x of [198, 222]) canvas.circle(x, bottom - 8, 5, COLORS.drain);
-  const inletY = baseY + MANHOLE_ROW + BOX_HEIGHT / 2;
-  canvas.pipe([[210, bottom], [210, inletY], [manholeX, inletY]], COLORS.drain);
-  canvas.text(16, baseY + 20, 'Hố thu tầng hầm', { bold: true });
-  canvas.text(16, baseY + 37, 'Bơm chìm: 1 LV + 1 DP', { size: FONT.small });
-  canvas.text(16, baseY + 54, 'Thoát sàn hầm: chưa tính', { size: FONT.small });
+/** 2 hố bơm thoát sàn hầm ở sàn tầng hầm sâu nhất, mỗi hố 2 bơm luân phiên đẩy lên trần hầm 1. */
+function drawSumps(canvas: Canvas, building: Building, b1: Level, manhole: { x: number; width: number }, sumpX: number) {
+  const { baseY } = building;
+  const tankTop = b1.bottom - BOX_HEIGHT;
+  const manholeRight = manhole.x + manhole.width;
+
+  const pit1X = sumpX;
+  const pit2X = sumpX + SUMP_BOX_WIDTH + SUMP_GAP;
+  // Viền hố dùng màu tường (không dùng màu ống thoát) để chú giải không nhầm là ống kiểm tra.
+  canvas.rect(pit1X, baseY, SUMP_BOX_WIDTH, SUMP_HEIGHT, COLORS.waste, COLORS.wall);
+  for (const offset of [18, 38]) canvas.circle(pit1X + offset, baseY + SUMP_HEIGHT / 2, 5, COLORS.drain);
+  canvas.rect(pit2X, baseY, SUMP_BOX_WIDTH, SUMP_HEIGHT, COLORS.waste, COLORS.wall);
+  for (const offset of [18, 38]) canvas.circle(pit2X + offset, baseY + SUMP_HEIGHT / 2, 5, COLORS.drain);
+
+  const p1x = pit1X + SUMP_BOX_WIDTH / 2;
+  const p2x = pit2X + SUMP_BOX_WIDTH / 2;
+  // Hố 1 đi thấp hơn (b1.top + 24) và vào bên phải hơn; hố 2 đi cao hơn (b1.top + 12) để không cắt nhau.
+  canvas.pipe([[p1x, baseY], [p1x, b1.top + 24], [manholeRight - 18, b1.top + 24], [manholeRight - 18, tankTop]], COLORS.drain);
+  canvas.pipe([[p2x, baseY], [p2x, b1.top + 12], [manholeRight - 36, b1.top + 12], [manholeRight - 36, tankTop]], COLORS.drain);
+
+  const centerX = sumpX + SUMP_WIDTH / 2;
+  canvas.text(centerX, baseY + 38, '2 hố bơm thoát sàn hầm', { bold: true, anchor: 'middle' });
+  canvas.text(centerX, baseY + 55, 'Mỗi hố: 2 bơm luân phiên', { size: FONT.small, anchor: 'middle' });
+  canvas.text(centerX, baseY + 72, 'Bơm lên trần hầm 1 ra hạ tầng', { size: FONT.small, anchor: 'middle' });
 }
 
 function drawBox(canvas: Canvas, x: number, y: number, width: number, fill: string, title: string, detail: string) {
@@ -154,20 +210,27 @@ function drawBox(canvas: Canvas, x: number, y: number, width: number, fill: stri
 
 export function drawDrainage(canvas: Canvas, data: SchematicData, building: Building, geometry: DrainageGeometry) {
   const { levels, roofY, baseY } = building;
-  const { startX, outlets, stacks, rainX, manhole, rainBoxX } = geometry;
+  const { startX, hasBasement, outlets, stacks, rainX, septicBoxX, greaseBoxX, manhole, sumpX, rainBoxX } = geometry;
   const above = levels.filter((level) => level.floor > 0);
+  const b1 = hasBasement ? levels.find((level) => level.floor === -1)! : null;
   const vented = hasVentStack(data);
   const inspections = inspectionFloors(data.floors!);
-  const tankTop = baseY + TANK_ROW;
-  const manholeTop = baseY + MANHOLE_ROW;
-  const outletX = (outlet: DrainDestination) => startX + outlets.indexOf(outlet) * OUTLET_STEP + OUTLET_WIDTH / 2;
   const stackXs = stacks.map((_, index) => startX + index * STACK_WIDTH + 26);
+
+  const tankTop = b1 ? b1.bottom - BOX_HEIGHT : baseY + TANK_ROW;
+  const manholeTop = b1 ? tankTop : baseY + MANHOLE_ROW;
+  const outletX = (outlet: DrainDestination) => {
+    if (!b1) return startX + outlets.indexOf(outlet) * OUTLET_STEP + OUTLET_WIDTH / 2;
+    if (outlet === 'septic') return septicBoxX! + OUTLET_WIDTH / 2;
+    if (outlet === 'grease') return greaseBoxX! + OUTLET_WIDTH / 2;
+    return manhole!.x + 24;
+  };
 
   stacks.forEach((stack, index) => {
     const x = stackXs[index];
     // Có ống thông hơi chung thì trục dừng ở chỗ nối trên cùng, không thì kéo vượt mái.
     const top = vented ? roofY + 4 : roofY - ABOVE_ROOF;
-    const runY = baseY + RUN_OFFSET[stack.destination];
+    const runY = b1 ? b1.top + B1_RUN_OFFSET[stack.destination] : baseY + RUN_OFFSET[stack.destination];
     // Nước xám đi thẳng vào hố ga, xí và bếp qua bể xử lý trước.
     const end = stack.destination === 'sewer' ? manholeTop : tankTop;
     canvas.pipe([[x, top], [x, runY], [outletX(stack.destination), runY], [outletX(stack.destination), end]], COLORS.drain);
@@ -188,7 +251,7 @@ export function drawDrainage(canvas: Canvas, data: SchematicData, building: Buil
   if (vented) drawVentStack(canvas, data, above, roofY, geometry, stackXs);
 
   canvas.path(`M ${rainX - 9} ${roofY - 9} L ${rainX + 9} ${roofY - 9} L ${rainX} ${roofY} Z`, COLORS.white, COLORS.rain);
-  const rainRun = baseY + RUN_OFFSET.rain;
+  const rainRun = b1 ? b1.top + 68 : baseY + RUN_OFFSET.rain;
   // Ống mưa chỉ bẻ ngang khi hố ga không nằm dưới nó.
   const rainEnd = rainX >= rainBoxX + 16 ? rainX : rainBoxX + RAIN_BOX_WIDTH / 2;
   const rainBend: [number, number][] = rainEnd > rainX ? [[rainX, rainRun], [rainEnd, rainRun]] : [];
@@ -197,15 +260,43 @@ export function drawDrainage(canvas: Canvas, data: SchematicData, building: Buil
   if (data.storm.length === 0) canvas.text(rainX - 26, roofY - 57, MISSING);
   data.storm.slice(0, 3).forEach((item, i) => canvas.text(rainX - 26, roofY - 57 + i * 16, `${show(item.count, 0)} ống D${item.dn}`));
 
-  for (const outlet of outlets) {
-    if (outlet === 'sewer') continue;
-    const x = outletX(outlet);
-    const [title, volume] = outlet === 'septic' ? ['Bể tự hoại', data.septicVolume] : ['Bể tách mỡ', data.greaseVolume];
-    drawBox(canvas, x - OUTLET_WIDTH / 2, tankTop, OUTLET_WIDTH, COLORS.waste, title as string, volume === null ? MISSING : `${show(volume as number)} m³`);
-    canvas.pipe([[x, tankTop + BOX_HEIGHT], [x, manholeTop]], COLORS.drain);
+  if (!b1) {
+    for (const outlet of outlets) {
+      if (outlet === 'sewer') continue;
+      const x = outletX(outlet);
+      const [title, volume] = outlet === 'septic' ? ['Bể tự hoại', data.septicVolume] : ['Bể tách mỡ', data.greaseVolume];
+      drawBox(canvas, x - OUTLET_WIDTH / 2, tankTop, OUTLET_WIDTH, COLORS.waste, title as string, volume === null ? MISSING : `${show(volume as number)} m³`);
+      canvas.pipe([[x, tankTop + BOX_HEIGHT], [x, manholeTop]], COLORS.drain);
+    }
+    if (manhole) drawBox(canvas, manhole.x, manholeTop, manhole.width, COLORS.waste, 'Hố ga thoát nước thải', 'ngoài nhà');
+    drawBox(canvas, rainBoxX, manholeTop, RAIN_BOX_WIDTH, COLORS.room, 'Hố ga thoát mưa', 'ngoài nhà');
+    return;
+  }
+
+  // Có tầng hầm: bể tự hoại, bể tách mỡ và hố ga đặt tại sàn hầm đầu tiên (dưới sàn tầng 1).
+  if (septicBoxX !== null) {
+    drawBox(canvas, septicBoxX, tankTop, OUTLET_WIDTH, COLORS.waste, 'Bể tự hoại', data.septicVolume === null ? MISSING : `${show(data.septicVolume)} m³`);
+    if (greaseBoxX !== null) {
+      const septicCenter = septicBoxX + OUTLET_WIDTH / 2;
+      canvas.pipe(
+        [
+          [septicCenter, b1.bottom],
+          [septicCenter, b1.bottom + 10],
+          [manhole!.x + 24, b1.bottom + 10],
+          [manhole!.x + 24, b1.bottom],
+        ],
+        COLORS.drain,
+      );
+    } else {
+      canvas.pipe([[septicBoxX + OUTLET_WIDTH, b1.bottom - 26], [manhole!.x, b1.bottom - 26]], COLORS.drain);
+    }
+  }
+  if (greaseBoxX !== null) {
+    drawBox(canvas, greaseBoxX, tankTop, OUTLET_WIDTH, COLORS.waste, 'Bể tách mỡ', data.greaseVolume === null ? MISSING : `${show(data.greaseVolume)} m³`);
+    canvas.pipe([[greaseBoxX + OUTLET_WIDTH, b1.bottom - 26], [manhole!.x, b1.bottom - 26]], COLORS.drain);
   }
   if (manhole) drawBox(canvas, manhole.x, manholeTop, manhole.width, COLORS.waste, 'Hố ga thoát nước thải', 'ngoài nhà');
   drawBox(canvas, rainBoxX, manholeTop, RAIN_BOX_WIDTH, COLORS.room, 'Hố ga thoát mưa', 'ngoài nhà');
 
-  if (data.basements! > 0) drawSump(canvas, building, manhole!.x);
+  drawSumps(canvas, building, b1, manhole!, sumpX!);
 }

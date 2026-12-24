@@ -72,9 +72,27 @@ describe.skipIf(!WORKBOOK_PATH)('đối chiếu workbook', () => {
     cells = formulaCells(workbook);
   }, 60_000);
 
+  /** Khôi phục thiết bị thoát mưa theo bố cục workbook gốc để đối chiếu công thức. */
+  function withWorkbookStorm(project: ProjectInput): ProjectInput {
+    project.storm.areas[0].devices = [{ type: 'stack', dn: 110, slope: 1 }, { type: 'funnel', dn: 150, slope: 1 }];
+    project.storm.areas[1].devices = [{ type: 'funnel', dn: 100, slope: 1 }, { type: 'stack', dn: 110, slope: 1 }];
+    project.storm.areas[2].devices = [{ type: 'funnel', dn: 65, slope: 1 }, { type: 'stack', dn: 75, slope: 1 }];
+    project.storm.areas[3].devices = [{ type: 'stack', dn: 110, slope: 1 }];
+    project.storm.areas[4].devices = [{ type: 'funnel', dn: 50, slope: 1 }, { type: 'stack', dn: 60, slope: 1 }];
+    project.storm.roofTotalDevices = [
+      { type: 'funnel', dn: 100, slope: 1 },
+      { type: 'stack', dn: 110, slope: 1 },
+      { type: 'funnel', dn: 150, slope: 1 },
+      { type: 'horizontal', dn: 150, slope: 1 },
+      { type: 'horizontal', dn: 200, slope: 1 },
+      { type: 'horizontal', dn: 250, slope: 1 },
+    ];
+    return project;
+  }
+
   /** Dự án mẫu với các cỡ ống đúng như workbook đã chọn tay. */
   function projectWithChosenSizes(): ProjectInput {
-    const project = createSampleProject();
+    const project = withWorkbookStorm(createSampleProject());
     const cold = workbook.getWorksheet(SHEET_NAMES.c4)!;
     const drainage = workbook.getWorksheet(SHEET_NAMES.c5)!;
     project.cold.routes.forEach((route, i) => {
@@ -102,12 +120,13 @@ describe.skipIf(!WORKBOOK_PATH)('đối chiếu workbook', () => {
   });
 
   it('chế độ tự chọn cỡ ống chỉ khác workbook ở hai chỗ', () => {
-    const different = mismatches(calculateProject(createSampleProject()), cells).map((item) => item.cell);
+    const sample = withWorkbookStorm(createSampleProject());
+    const different = mismatches(calculateProject(sample), cells).map((item) => item.cell);
     expect(different.sort()).toEqual(
       ['c4!Q19', 'c4!R19', 'c4!V19', 'c5!K28'].sort(),
     );
     // Ô cỡ ống (T, I) là giá trị nhập tay trong workbook nên so riêng.
-    const result = calculateProject(createSampleProject());
+    const result = calculateProject(sample);
     const sizeDifferences = [
       ...[...COLD_ROWS, 20].map((row) => ['c4', `T${row}`] as const),
       ...DRAIN_TOTAL_ROWS.map((row) => ['c5', `I${row}`] as const),

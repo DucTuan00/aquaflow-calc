@@ -42,7 +42,6 @@ export function extendedProject(): ProjectInput {
   project.drainage.groups[0].sizeOverride = 140;
   project.tank.meterDN = 'DN100';
   project.pump.transfer.headOverride = 100;
-  project.pump.booster.discharge.insideMode = 'direct';
   project.pump.booster.discharge.inside = 52.5;
   project.septic.surfaceOverride = 60;
   project.grease.mealsOverride = 300;
